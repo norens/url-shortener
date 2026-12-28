@@ -1,24 +1,24 @@
 import {
+  ConflictError,
+  cacheRepository,
+  ForbiddenError,
+  GoneError,
+  generateShortCode,
+  InternalError,
+  LimitReachedError,
+  NotFoundError,
+  RateLimitError,
+  urlRepository,
+} from "@qurl/core";
+import {
   ANONYMOUS_LINK_EXPIRY_DAYS,
   ANONYMOUS_RATE_LIMIT,
   ANONYMOUS_RATE_LIMIT_WINDOW,
   MAX_COLLISION_RETRIES,
   SHORT_URL_BASE,
 } from "@qurl/shared";
-import {
-  ConflictError,
-  ForbiddenError,
-  GoneError,
-  InternalError,
-  LimitReachedError,
-  NotFoundError,
-  RateLimitError,
-} from "../errors";
-import { generateShortCode } from "../lib/codegen";
 import * as cacheRepo from "../repositories/cache.repository";
 import * as profileRepo from "../repositories/profile.repository";
-import type { ListOptions } from "../repositories/url.repository";
-import * as urlRepo from "../repositories/url.repository";
 import type { Deps } from "../types";
 
 // --- Input types ---
@@ -41,7 +41,7 @@ interface CreateAnonymousLinkInput {
 async function generateUniqueCode(deps: Deps): Promise<string> {
   for (let i = 0; i < MAX_COLLISION_RETRIES; i++) {
     const candidate = generateShortCode();
-    const exists = await urlRepo.codeExists(deps.supabase, candidate);
+    const exists = await urlRepository.codeExists(deps.supabase, candidate);
     if (!exists) return candidate;
   }
   throw new InternalError("Failed to generate unique code. Please try again.");
@@ -52,7 +52,7 @@ async function verifyOwnership(
   userId: string,
   code: string,
 ): Promise<void> {
-  const { data } = await urlRepo.findWithOwnership(deps.supabase, code);
+  const { data } = await urlRepository.findWithOwnership(deps.supabase, code);
   if (!data) throw new NotFoundError("Link not found");
   if (data.user_id !== userId) throw new ForbiddenError();
 }
@@ -73,7 +73,7 @@ export async function createLink(deps: Deps, input: CreateLinkInput) {
 
   // Check user's link count against limit
   const [{ count }, { data: profile }] = await Promise.all([
-    urlRepo.countByUser(deps.supabase, userId),
+    urlRepository.countByUser(deps.supabase, userId),
     profileRepo.findPlanAndLimit(deps.supabase, userId),
   ]);
 
@@ -87,7 +87,7 @@ export async function createLink(deps: Deps, input: CreateLinkInput) {
   let shortCode: string;
 
   if (alias) {
-    const exists = await urlRepo.codeExists(deps.supabase, alias);
+    const exists = await urlRepository.codeExists(deps.supabase, alias);
     if (exists) {
       throw new ConflictError("This alias is already taken");
     }
@@ -97,7 +97,7 @@ export async function createLink(deps: Deps, input: CreateLinkInput) {
   }
 
   // Insert URL
-  const { data: url, error } = await urlRepo.insert(deps.supabase, {
+  const { data: url, error } = await urlRepository.insert(deps.supabase, {
     user_id: userId,
     short_code: shortCode,
     long_url,
@@ -110,7 +110,7 @@ export async function createLink(deps: Deps, input: CreateLinkInput) {
   }
 
   // Cache the new URL (caller handles waitUntil)
-  const cachePromise = cacheRepo.setCachedUrl(
+  const cachePromise = cacheRepository.setCachedUrl(
     deps.kv,
     shortCode,
     {
@@ -157,7 +157,7 @@ export async function createAnonymousLink(
     Date.now() + ANONYMOUS_LINK_EXPIRY_DAYS * 24 * 60 * 60 * 1000,
   ).toISOString();
 
-  const { error } = await urlRepo.insert(deps.supabase, {
+  const { error } = await urlRepository.insert(deps.supabase, {
     user_id: null,
     short_code: shortCode,
     long_url: longUrl,
@@ -169,7 +169,7 @@ export async function createAnonymousLink(
     throw new InternalError("Failed to create short link");
   }
 
-  const cachePromise = cacheRepo.setCachedUrl(
+  const cachePromise = cacheRepository.setCachedUrl(
     deps.kv,
     shortCode,
     {
@@ -192,12 +192,15 @@ export async function createAnonymousLink(
 
 export async function resolveLink(deps: Deps, code: string) {
   // 1. Try cache first
-  let cached = await cacheRepo.getCachedUrl(deps.kv, code);
+  let cached = await cacheRepository.getCachedUrl(deps.kv, code);
   let cachePromise: Promise<void> | undefined;
 
   // 2. Cache miss — query database
   if (!cached) {
-    const { data, error } = await urlRepo.findForRedirect(deps.supabase, code);
+    const { data, error } = await urlRepository.findForRedirect(
+      deps.supabase,
+      code,
+    );
 
     if (error || !data) {
       throw new NotFoundError("Not found");
@@ -211,7 +214,7 @@ export async function resolveLink(deps: Deps, code: string) {
     };
 
     // Cache for next request
-    cachePromise = cacheRepo.setCachedUrl(
+    cachePromise = cacheRepository.setCachedUrl(
       deps.kv,
       code,
       cached,
@@ -239,13 +242,17 @@ export async function updateLink(
 ) {
   await verifyOwnership(deps, userId, code);
 
-  const { data, error } = await urlRepo.update(deps.supabase, code, updates);
+  const { data, error } = await urlRepository.update(
+    deps.supabase,
+    code,
+    updates,
+  );
 
   if (error || !data) {
     throw new InternalError("Failed to update link");
   }
 
-  const cachePromise = cacheRepo.deleteCachedUrl(deps.kv, code);
+  const cachePromise = cacheRepository.deleteCachedUrl(deps.kv, code);
 
   return { data, cachePromise };
 }
@@ -253,19 +260,23 @@ export async function updateLink(
 export async function deleteLink(deps: Deps, userId: string, code: string) {
   await verifyOwnership(deps, userId, code);
 
-  const { error } = await urlRepo.deactivate(deps.supabase, code);
+  const { error } = await urlRepository.deactivate(deps.supabase, code);
 
   if (error) {
     throw new InternalError("Failed to deactivate link");
   }
 
-  const cachePromise = cacheRepo.deleteCachedUrl(deps.kv, code);
+  const cachePromise = cacheRepository.deleteCachedUrl(deps.kv, code);
 
   return { cachePromise };
 }
 
-export async function listLinks(deps: Deps, userId: string, opts: ListOptions) {
-  const { data, error, count } = await urlRepo.listPaginated(
+export async function listLinks(
+  deps: Deps,
+  userId: string,
+  opts: urlRepository.ListOptions,
+) {
+  const { data, error, count } = await urlRepository.listPaginated(
     deps.supabase,
     userId,
     opts,

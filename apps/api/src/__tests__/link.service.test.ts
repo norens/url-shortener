@@ -2,13 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 
 // Mock the repositories
 vi.mock("../repositories/cache.repository", () => ({
-  getCachedUrl: vi.fn(),
-  setCachedUrl: vi.fn().mockResolvedValue(undefined),
-  deleteCachedUrl: vi.fn().mockResolvedValue(undefined),
   checkRateLimit: vi.fn(),
 }));
 
-vi.mock("../repositories/url.repository", () => ({
+vi.mock(
+  "../../../../packages/core/src/repositories/cache.repository.js",
+  () => ({
+    getCachedUrl: vi.fn(),
+    setCachedUrl: vi.fn().mockResolvedValue(undefined),
+    deleteCachedUrl: vi.fn().mockResolvedValue(undefined),
+  }),
+);
+
+vi.mock("../../../../packages/core/src/repositories/url.repository.js", () => ({
   findForRedirect: vi.fn(),
   findWithOwnership: vi.fn(),
   codeExists: vi.fn(),
@@ -24,13 +30,16 @@ vi.mock("../repositories/profile.repository", () => ({
   findPlanAndLimit: vi.fn(),
 }));
 
-vi.mock("../lib/codegen", () => ({
+vi.mock("../../../../packages/core/src/lib/codegen.js", () => ({
   generateShortCode: () => "abc1234",
 }));
 
-import { GoneError, NotFoundError } from "../errors";
-import * as cacheRepo from "../repositories/cache.repository";
-import * as urlRepo from "../repositories/url.repository";
+import {
+  GoneError,
+  NotFoundError,
+} from "../../../../packages/core/src/errors/index.js";
+import * as cacheRepo from "../../../../packages/core/src/repositories/cache.repository.js";
+import * as urlRepo from "../../../../packages/core/src/repositories/url.repository.js";
 import { resolveLink } from "../services/link.service";
 import type { Deps } from "../types";
 

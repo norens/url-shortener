@@ -1,4 +1,4 @@
-import { BASE62_ALPHABET, SHORT_CODE_LENGTH } from "@qurl/shared";
+import { BASE62_ALPHABET, SHORT_CODE_LENGTH } from "../types/index.js";
 
 export function generateShortCode(): string {
   const bytes = new Uint8Array(SHORT_CODE_LENGTH);

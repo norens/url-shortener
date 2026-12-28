@@ -1,10 +1,13 @@
+import {
+  clickTotalRepository,
+  ForbiddenError,
+  NotFoundError,
+  scanRepository,
+  urlRepository,
+} from "@qurl/core";
 import type { AnalyticsPeriod, AnalyticsResponse, UrlScan } from "@qurl/shared";
 import { PERIOD_DAYS, PLAN_LIMITS } from "@qurl/shared";
-import { ForbiddenError, NotFoundError } from "../errors";
-import * as clickTotalRepo from "../repositories/click-total.repository";
 import * as profileRepo from "../repositories/profile.repository";
-import * as scanRepo from "../repositories/scan.repository";
-import * as urlRepo from "../repositories/url.repository";
 import type { Deps } from "../types";
 
 const VALID_PERIODS: AnalyticsPeriod[] = [
@@ -165,7 +168,7 @@ export async function getAnalytics(
 
   // Verify ownership and get plan in parallel
   const [{ data: url }, { data: profile }] = await Promise.all([
-    urlRepo.findWithOwnership(deps.supabase, code),
+    urlRepository.findWithOwnership(deps.supabase, code),
     profileRepo.findPlan(deps.supabase, userId),
   ]);
 
@@ -187,8 +190,8 @@ export async function getAnalytics(
 
   // Get total clicks and scans in parallel
   const [{ data: clickTotal }, { data: scans }] = await Promise.all([
-    clickTotalRepo.findByCode(deps.supabase, code),
-    scanRepo.findByCodeSince(deps.supabase, code, sinceDate),
+    clickTotalRepository.findByCode(deps.supabase, code),
+    scanRepository.findByCodeSince(deps.supabase, code, sinceDate),
   ]);
 
   const allScans = scans ?? [];

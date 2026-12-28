@@ -1,7 +1,8 @@
 import { zValidator } from "@hono/zod-validator";
+import { shortenSchema } from "@qurl/core";
 import { Hono } from "hono";
 import { createSupabaseClient } from "../lib/supabase";
-import { anonymousShortenSchema, shortenSchema } from "../lib/validation";
+import { anonymousShortenSchema } from "../lib/validation";
 import { createAnonymousLink, createLink } from "../services/link.service";
 import { CF_HEADERS, type Env } from "../types";
 

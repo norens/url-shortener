@@ -1,8 +1,11 @@
+import {
+  clickTotalRepository,
+  parseDeviceType,
+  scanRepository,
+} from "@qurl/core";
 import type { Profile } from "@qurl/shared";
 import { PLAN_LIMITS } from "@qurl/shared";
-import { parseDeviceType } from "../lib/device";
 import * as cacheRepo from "../repositories/cache.repository";
-import * as clickTotalRepo from "../repositories/click-total.repository";
 import * as profileRepo from "../repositories/profile.repository";
 import * as scanRepo from "../repositories/scan.repository";
 import type { Deps } from "../types";
@@ -98,8 +101,8 @@ async function trackClick(
   const deviceType = parseDeviceType(userAgent);
 
   await Promise.all([
-    clickTotalRepo.increment(supabase, code),
-    scanRepo.insertScan(supabase, {
+    clickTotalRepository.increment(supabase, code),
+    scanRepository.insertScan(supabase, {
       short_code: code,
       country,
       city,

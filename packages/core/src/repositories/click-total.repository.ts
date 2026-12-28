@@ -1,6 +1,4 @@
-import type { createSupabaseClient } from "../lib/supabase";
-
-type SupabaseClient = ReturnType<typeof createSupabaseClient>;
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function findByCode(supabase: SupabaseClient, code: string) {
   return supabase

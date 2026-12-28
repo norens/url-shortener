@@ -1,8 +1,8 @@
+import { errorHandler } from "@qurl/core";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { authMiddleware } from "./middleware/auth";
-import { errorHandler } from "./middleware/error-handler";
 import analytics from "./routes/analytics";
 import links from "./routes/links";
 import me from "./routes/me";

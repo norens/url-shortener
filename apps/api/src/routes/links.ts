@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
+import { updateLinkSchema } from "@qurl/core";
 import { Hono } from "hono";
 import { createSupabaseClient } from "../lib/supabase";
-import { updateLinkSchema } from "../lib/validation";
 import { deleteLink, listLinks, updateLink } from "../services/link.service";
 import type { Env } from "../types";
 
