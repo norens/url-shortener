@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../repositories/url.repository.js", () => ({
   codeExists: vi.fn(async () => false),
@@ -93,9 +93,16 @@ const create = (app: ReturnType<typeof mount>) =>
     body: JSON.stringify({ long_url: "https://example.com" }),
   });
 
+let errorSpy: ReturnType<typeof vi.spyOn> | undefined;
+
 describe("createCore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    errorSpy?.mockRestore();
+    errorSpy = undefined;
   });
 
   it("calls beforeCreate with userId and input, and a thrown LimitReachedError becomes 429 through the routes", async () => {
@@ -175,6 +182,7 @@ describe("createCore", () => {
 
   it("logs 'click_track_failed' with the code and the error text when insertScan resolves {error}, still 302, and does not retry", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    errorSpy = error;
     vi.mocked(scanRepo.insertScan).mockResolvedValueOnce({
       data: null,
       error: { message: "boom" },
@@ -190,25 +198,23 @@ describe("createCore", () => {
     );
     expect(scanRepo.insertScan).toHaveBeenCalledTimes(1);
     expect(clickTotalRepo.increment).toHaveBeenCalledTimes(1);
-    error.mockRestore();
   });
 
-  it("logs 'click_track_failed' when both tracking attempts reject, still 302", async () => {
+  it("logs 'click_track_failed' when the first tracking attempt and its retry both reject, still 302", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(scanRepo.insertScan).mockRejectedValue(new Error("down"));
-    const shouldTrackClick = vi.fn(async () => {
-      throw new Error("enforcement down");
-    });
-    const res = await call(mount({ shouldTrackClick }), "/abc1234");
+    errorSpy = error;
+    vi.mocked(scanRepo.insertScan)
+      .mockRejectedValueOnce(new Error("first write down"))
+      .mockRejectedValueOnce(new Error("scan write down"));
+    const res = await call(mount(), "/abc1234");
     expect(res.status).toBe(302);
+    expect(scanRepo.insertScan).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledWith(
       "click_track_failed",
       expect.objectContaining({
         code: "abc1234",
-        error: expect.stringContaining("down"),
+        error: expect.stringContaining("scan write down"),
       }),
     );
-    vi.mocked(scanRepo.insertScan).mockResolvedValue({ error: null } as never);
-    error.mockRestore();
   });
 });
