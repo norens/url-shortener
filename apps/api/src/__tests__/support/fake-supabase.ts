@@ -1,0 +1,222 @@
+export type ProfileRow = { id: string; plan: string; links_limit: number };
+export type UrlRow = {
+  id: string;
+  user_id: string | null;
+  short_code: string;
+  long_url: string;
+  title: string | null;
+  is_active: boolean;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type ClickTotalRow = { short_code: string; total_clicks: number };
+export type ScanRow = Record<string, unknown> & { short_code: string };
+export type FakeDb = {
+  profiles: ProfileRow[];
+  urls: UrlRow[];
+  click_totals: ClickTotalRow[];
+  url_scans: ScanRow[];
+  monthlyClicks: Record<string, number>;
+};
+
+type Row = Record<string, unknown>;
+type Table = "profiles" | "urls" | "click_totals" | "url_scans";
+type Op = "select" | "insert" | "update";
+
+export function emptyDb(): FakeDb {
+  return {
+    profiles: [],
+    urls: [],
+    click_totals: [],
+    url_scans: [],
+    monthlyClicks: {},
+  };
+}
+
+const notFound = { code: "PGRST116", message: "No rows" };
+
+class Builder implements PromiseLike<unknown> {
+  private op: Op = "select";
+  private payload: Row = {};
+  private filters: ((r: Row) => boolean)[] = [];
+  private orderBy: { col: string; asc: boolean } | null = null;
+  private window: [number, number] | null = null;
+  private wantsCount = false;
+  private head = false;
+  private returning = true;
+  private one = false;
+  private embed = false;
+
+  constructor(
+    private db: FakeDb,
+    private table: Table,
+  ) {}
+
+  select(cols?: string, opts?: { count?: string; head?: boolean }) {
+    this.embed = !!cols?.includes("click_totals(");
+    this.wantsCount = !!opts?.count;
+    this.head = !!opts?.head;
+    this.returning = true;
+    return this;
+  }
+
+  insert(row: Row) {
+    this.op = "insert";
+    this.payload = row;
+    this.returning = false;
+    return this;
+  }
+
+  update(values: Row) {
+    this.op = "update";
+    this.payload = values;
+    this.returning = false;
+    return this;
+  }
+
+  eq(col: string, value: unknown) {
+    this.filters.push((r) => r[col] === value);
+    return this;
+  }
+
+  gte(col: string, value: string) {
+    this.filters.push((r) => String(r[col]) >= value);
+    return this;
+  }
+
+  or(expr: string) {
+    const terms = expr.split(",").map((t) => {
+      const [col, , pattern] = t.split(".");
+      return { col, needle: pattern.replaceAll("%", "").toLowerCase() };
+    });
+    this.filters.push((r) =>
+      terms.some((t) =>
+        String(r[t.col] ?? "")
+          .toLowerCase()
+          .includes(t.needle),
+      ),
+    );
+    return this;
+  }
+
+  order(col: string, opts: { ascending: boolean }) {
+    this.orderBy = { col, asc: opts.ascending };
+    return this;
+  }
+
+  range(from: number, to: number) {
+    this.window = [from, to];
+    return this;
+  }
+
+  single() {
+    this.one = true;
+    return this;
+  }
+
+  // biome-ignore lint/suspicious/noThenProperty: the builder must be awaitable like supabase-js
+  then<R1 = unknown, R2 = never>(
+    onfulfilled?: ((value: unknown) => R1 | PromiseLike<R1>) | null,
+    onrejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null,
+  ): PromiseLike<R1 | R2> {
+    return Promise.resolve(this.run()).then(onfulfilled, onrejected);
+  }
+
+  private run() {
+    const rows = this.db[this.table] as Row[];
+    if (this.op === "insert") {
+      const row: Row = {
+        ...(this.table === "urls"
+          ? {
+              id: crypto.randomUUID(),
+              title: null,
+              is_active: true,
+              expires_at: null,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            }
+          : {}),
+        ...this.payload,
+      };
+      rows.push(row);
+      if (this.table === "urls") {
+        this.db.click_totals.push({
+          short_code: row.short_code as string,
+          total_clicks: 0,
+        });
+      }
+      return this.finish(this.returning ? [row] : [], null);
+    }
+
+    let matched = rows.filter((r) => this.filters.every((f) => f(r)));
+    if (this.op === "update") {
+      for (const r of matched) Object.assign(r, this.payload);
+      return this.finish(this.returning ? matched : [], null);
+    }
+
+    const total = matched.length;
+    if (this.orderBy) {
+      const { col, asc } = this.orderBy;
+      matched = [...matched].sort((a, b) => {
+        const x = String(a[col] ?? "");
+        const y = String(b[col] ?? "");
+        return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1);
+      });
+    }
+    if (this.window)
+      matched = matched.slice(this.window[0], this.window[1] + 1);
+    if (this.embed) {
+      matched = matched.map((r) => ({
+        ...r,
+        click_totals:
+          this.db.click_totals.find((t) => t.short_code === r.short_code) ??
+          null,
+      }));
+    }
+    return this.finish(
+      this.head ? [] : matched,
+      this.wantsCount ? total : null,
+    );
+  }
+
+  private finish(rows: Row[], count: number | null) {
+    if (this.one) {
+      return rows.length
+        ? { data: rows[0], error: null, count }
+        : { data: null, error: notFound, count };
+    }
+    const hasData = this.op === "select" ? !this.head : this.returning;
+    return { data: hasData ? rows : null, error: null, count };
+  }
+}
+
+export function createFakeSupabase(db: FakeDb, tokens: Record<string, string>) {
+  return {
+    from: (table: string) => new Builder(db, table as Table),
+    rpc: (fn: string, args: Record<string, string>) => {
+      if (fn === "increment_clicks") {
+        const row = db.click_totals.find((t) => t.short_code === args.code);
+        if (row) row.total_clicks++;
+        return Promise.resolve({ data: null, error: null });
+      }
+      if (fn === "count_user_monthly_clicks") {
+        return Promise.resolve({
+          data: db.monthlyClicks[args.p_user_id] ?? 0,
+          error: null,
+        });
+      }
+      return Promise.resolve({ data: null, error: { message: "unknown rpc" } });
+    },
+    auth: {
+      getUser: (token: string) => {
+        const id = tokens[token];
+        return Promise.resolve(
+          id
+            ? { data: { user: { id } }, error: null }
+            : { data: { user: null }, error: { message: "invalid" } },
+        );
+      },
+    },
+  };
+}
