@@ -60,5 +60,5 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-REVOKE ALL ON FUNCTION increment_clicks(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION increment_clicks(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION increment_clicks(TEXT) TO service_role;
