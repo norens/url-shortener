@@ -28,7 +28,10 @@ export function trackClickIfAllowed(
     .catch(() => {
       // Enforcement check failed — track anyway to avoid losing data
       return trackClick(deps.supabase, code, meta);
-    });
+    })
+    .catch((err) =>
+      console.error("click_track_failed", { code, error: String(err) }),
+    );
 }
 
 async function trackClick(
@@ -39,7 +42,7 @@ async function trackClick(
   const { country, city, userAgent, referer } = meta;
   const deviceType = parseDeviceType(userAgent);
 
-  await Promise.all([
+  const results = await Promise.all([
     clickTotalRepository.increment(supabase, code),
     scanRepository.insertScan(supabase, {
       short_code: code,
@@ -50,4 +53,12 @@ async function trackClick(
       device_type: deviceType,
     }),
   ]);
+  for (const { error } of results) {
+    if (error) {
+      console.error("click_track_failed", {
+        code,
+        error: String(error.message ?? error),
+      });
+    }
+  }
 }

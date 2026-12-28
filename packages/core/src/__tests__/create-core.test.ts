@@ -43,6 +43,7 @@ import {
   type Deps,
   LimitReachedError,
 } from "../index.js";
+import * as clickTotalRepo from "../repositories/click-total.repository.js";
 import * as scanRepo from "../repositories/scan.repository.js";
 import * as urlRepo from "../repositories/url.repository.js";
 
@@ -170,5 +171,44 @@ describe("createCore", () => {
     expect(scanRepo.insertScan).toHaveBeenCalledTimes(1);
     const analytics = await call(app, "/api/analytics/abc1234?period=all");
     expect((await analytics.json<{ period: string }>()).period).toBe("all");
+  });
+
+  it("logs 'click_track_failed' with the code and the error text when insertScan resolves {error}, still 302, and does not retry", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(scanRepo.insertScan).mockResolvedValueOnce({
+      data: null,
+      error: { message: "boom" },
+    } as never);
+    const res = await call(mount(), "/abc1234");
+    expect(res.status).toBe(302);
+    expect(error).toHaveBeenCalledWith(
+      "click_track_failed",
+      expect.objectContaining({
+        code: "abc1234",
+        error: expect.stringContaining("boom"),
+      }),
+    );
+    expect(scanRepo.insertScan).toHaveBeenCalledTimes(1);
+    expect(clickTotalRepo.increment).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+  });
+
+  it("logs 'click_track_failed' when both tracking attempts reject, still 302", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(scanRepo.insertScan).mockRejectedValue(new Error("down"));
+    const shouldTrackClick = vi.fn(async () => {
+      throw new Error("enforcement down");
+    });
+    const res = await call(mount({ shouldTrackClick }), "/abc1234");
+    expect(res.status).toBe(302);
+    expect(error).toHaveBeenCalledWith(
+      "click_track_failed",
+      expect.objectContaining({
+        code: "abc1234",
+        error: expect.stringContaining("down"),
+      }),
+    );
+    vi.mocked(scanRepo.insertScan).mockResolvedValue({ error: null } as never);
+    error.mockRestore();
   });
 });
