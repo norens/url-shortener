@@ -1,6 +1,5 @@
-import { urlRepository } from "@qurl/core";
+import { type Deps, urlRepository } from "@qurl/core";
 import * as profileRepo from "../repositories/profile.repository";
-import type { Deps } from "../types";
 
 export async function getProfile(deps: Deps, userId: string) {
   const [{ data: profile }, { count }] = await Promise.all([

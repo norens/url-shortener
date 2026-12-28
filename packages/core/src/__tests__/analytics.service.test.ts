@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildBuckets,
-  clampPeriodToPlan,
+  clampPeriodToRetention,
   computeSinceDate,
-} from "../services/analytics.service";
+} from "../services/analytics.service.js";
 
 describe("computeSinceDate", () => {
   it('returns null for "all" period', () => {
@@ -38,23 +38,23 @@ describe("computeSinceDate", () => {
   });
 });
 
-describe("clampPeriodToPlan", () => {
+describe("clampPeriodToRetention", () => {
   it("returns requested period when retention is -1 (unlimited)", () => {
-    expect(clampPeriodToPlan("all", -1)).toBe("all");
-    expect(clampPeriodToPlan("365d", -1)).toBe("365d");
-    expect(clampPeriodToPlan("7d", -1)).toBe("7d");
+    expect(clampPeriodToRetention("all", -1)).toBe("all");
+    expect(clampPeriodToRetention("365d", -1)).toBe("365d");
+    expect(clampPeriodToRetention("7d", -1)).toBe("7d");
   });
 
   it('clamps "all" to "30d" when retention is 30', () => {
-    expect(clampPeriodToPlan("all", 30)).toBe("30d");
+    expect(clampPeriodToRetention("all", 30)).toBe("30d");
   });
 
   it('returns "7d" unchanged when retention is 30', () => {
-    expect(clampPeriodToPlan("7d", 30)).toBe("7d");
+    expect(clampPeriodToRetention("7d", 30)).toBe("7d");
   });
 
   it('clamps "365d" to "90d" when retention is 90', () => {
-    expect(clampPeriodToPlan("365d", 90)).toBe("90d");
+    expect(clampPeriodToRetention("365d", 90)).toBe("90d");
   });
 });
 

@@ -1,14 +1,15 @@
-import {
-  clickTotalRepository,
-  ForbiddenError,
-  NotFoundError,
-  scanRepository,
-  urlRepository,
-} from "@qurl/core";
-import type { AnalyticsPeriod, AnalyticsResponse, UrlScan } from "@qurl/shared";
-import { PERIOD_DAYS, PLAN_LIMITS } from "@qurl/shared";
-import * as profileRepo from "../repositories/profile.repository";
-import type { Deps } from "../types";
+import type { CoreDeps } from "../deps.js";
+import { ForbiddenError, NotFoundError } from "../errors/index.js";
+import type { CoreHooks } from "../hooks.js";
+import * as clickTotalRepository from "../repositories/click-total.repository.js";
+import * as scanRepository from "../repositories/scan.repository.js";
+import * as urlRepository from "../repositories/url.repository.js";
+import type {
+  AnalyticsPeriod,
+  AnalyticsResponse,
+  UrlScan,
+} from "../types/index.js";
+import { PERIOD_DAYS } from "../types/index.js";
 
 const VALID_PERIODS: AnalyticsPeriod[] = [
   "24h",
@@ -21,12 +22,7 @@ const VALID_PERIODS: AnalyticsPeriod[] = [
 
 // --- Helpers (exported for testing) ---
 
-/**
- * Given a requested period and the plan's analytics_retention_days,
- * return the most generous period the plan allows.
- * If retention is -1 (unlimited), the requested period is returned as-is.
- */
-export function clampPeriodToPlan(
+export function clampPeriodToRetention(
   requested: AnalyticsPeriod,
   retentionDays: number,
 ): AnalyticsPeriod {
@@ -154,10 +150,11 @@ function aggregateTop(
 // --- Public service function ---
 
 export async function getAnalytics(
-  deps: Deps,
+  deps: CoreDeps,
   userId: string,
   code: string,
   requestedPeriod: string | undefined,
+  hooks: CoreHooks,
 ): Promise<AnalyticsResponse> {
   // Validate period
   const validatedPeriod: AnalyticsPeriod =
@@ -166,10 +163,9 @@ export async function getAnalytics(
       ? (requestedPeriod as AnalyticsPeriod)
       : "7d";
 
-  // Verify ownership and get plan in parallel
-  const [{ data: url }, { data: profile }] = await Promise.all([
+  const [{ data: url }, retentionDays] = await Promise.all([
     urlRepository.findWithOwnership(deps.supabase, code),
-    profileRepo.findPlan(deps.supabase, userId),
+    hooks.analyticsRetentionDays?.({ deps, userId }) ?? -1,
   ]);
 
   if (!url) {
@@ -180,10 +176,7 @@ export async function getAnalytics(
     throw new ForbiddenError();
   }
 
-  // Clamp period to plan retention
-  const plan = (profile?.plan as keyof typeof PLAN_LIMITS) ?? "free";
-  const retentionDays = PLAN_LIMITS[plan].analytics_retention_days;
-  const period = clampPeriodToPlan(validatedPeriod, retentionDays);
+  const period = clampPeriodToRetention(validatedPeriod, retentionDays);
 
   // Compute date range
   const sinceDate = computeSinceDate(period);

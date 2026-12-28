@@ -1,40 +1,26 @@
+import type { CoreDeps, Deps } from "../deps.js";
 import {
   ConflictError,
-  cacheRepository,
   ForbiddenError,
   GoneError,
-  generateShortCode,
   InternalError,
-  LimitReachedError,
   NotFoundError,
-  RateLimitError,
-  urlRepository,
-} from "@qurl/core";
-import {
-  ANONYMOUS_LINK_EXPIRY_DAYS,
-  ANONYMOUS_RATE_LIMIT,
-  ANONYMOUS_RATE_LIMIT_WINDOW,
-  MAX_COLLISION_RETRIES,
-  SHORT_URL_BASE,
-} from "@qurl/shared";
-import * as cacheRepo from "../repositories/cache.repository";
-import * as profileRepo from "../repositories/profile.repository";
-import type { Deps } from "../types";
+} from "../errors/index.js";
+import type { CoreHooks } from "../hooks.js";
+import { generateShortCode } from "../lib/codegen.js";
+import * as cacheRepository from "../repositories/cache.repository.js";
+import * as urlRepository from "../repositories/url.repository.js";
+import { MAX_COLLISION_RETRIES } from "../types/index.js";
 
 // --- Input types ---
 
-interface CreateLinkInput {
-  userId: string;
+export type CreateLinkInput = {
+  userId: string | null;
   long_url: string;
   alias?: string;
   title?: string;
   expires_at?: string;
-}
-
-interface CreateAnonymousLinkInput {
-  url: string;
-  ip: string;
-}
+};
 
 // --- Private helpers ---
 
@@ -59,29 +45,14 @@ async function verifyOwnership(
 
 // --- Public service functions ---
 
-export async function createLink(deps: Deps, input: CreateLinkInput) {
+export async function createLink(
+  deps: CoreDeps,
+  input: CreateLinkInput,
+  hooks: CoreHooks,
+) {
   const { userId, long_url, alias, title, expires_at } = input;
 
-  // Per-user rate limit: 20 requests per hour
-  const rl = await cacheRepo.checkRateLimit(deps.kv, userId, 20, 3600);
-  if (!rl.allowed) {
-    throw new RateLimitError(
-      "Rate limit exceeded. Try again in an hour.",
-      rl.retryAfter,
-    );
-  }
-
-  // Check user's link count against limit
-  const [{ count }, { data: profile }] = await Promise.all([
-    urlRepository.countByUser(deps.supabase, userId),
-    profileRepo.findPlanAndLimit(deps.supabase, userId),
-  ]);
-
-  if (profile && count !== null && count >= profile.links_limit) {
-    throw new LimitReachedError(
-      "Link limit reached. Upgrade your plan for more links.",
-    );
-  }
+  await hooks.beforeCreate?.({ deps, userId, input });
 
   // Generate or validate short code
   let shortCode: string;
@@ -124,68 +95,10 @@ export async function createLink(deps: Deps, input: CreateLinkInput) {
 
   return {
     short_code: shortCode,
-    short_url: `${SHORT_URL_BASE}/${shortCode}`,
+    short_url: `${deps.shortUrlBase}/${shortCode}`,
     long_url,
     title: url.title,
     created_at: url.created_at,
-    cachePromise,
-  };
-}
-
-export async function createAnonymousLink(
-  deps: Deps,
-  input: CreateAnonymousLinkInput,
-) {
-  const { url: longUrl, ip } = input;
-
-  const rl = await cacheRepo.checkRateLimit(
-    deps.kv,
-    `anon:${ip}`,
-    ANONYMOUS_RATE_LIMIT,
-    ANONYMOUS_RATE_LIMIT_WINDOW,
-  );
-  if (!rl.allowed) {
-    throw new RateLimitError(
-      "Rate limit exceeded. Try again in an hour.",
-      rl.retryAfter,
-    );
-  }
-
-  const shortCode = await generateUniqueCode(deps);
-
-  const expiresAt = new Date(
-    Date.now() + ANONYMOUS_LINK_EXPIRY_DAYS * 24 * 60 * 60 * 1000,
-  ).toISOString();
-
-  const { error } = await urlRepository.insert(deps.supabase, {
-    user_id: null,
-    short_code: shortCode,
-    long_url: longUrl,
-    title: null,
-    expires_at: expiresAt,
-  });
-
-  if (error) {
-    throw new InternalError("Failed to create short link");
-  }
-
-  const cachePromise = cacheRepository.setCachedUrl(
-    deps.kv,
-    shortCode,
-    {
-      long_url: longUrl,
-      expires_at: expiresAt,
-      is_active: true,
-      user_id: null,
-    },
-    expiresAt,
-  );
-
-  return {
-    short_code: shortCode,
-    short_url: `${SHORT_URL_BASE}/${shortCode}`,
-    long_url: longUrl,
-    expires_at: expiresAt,
     cachePromise,
   };
 }
@@ -272,7 +185,7 @@ export async function deleteLink(deps: Deps, userId: string, code: string) {
 }
 
 export async function listLinks(
-  deps: Deps,
+  deps: CoreDeps,
   userId: string,
   opts: urlRepository.ListOptions,
 ) {
@@ -290,7 +203,7 @@ export async function listLinks(
   const links = (data ?? []).map((item) => ({
     id: item.id,
     short_code: item.short_code,
-    short_url: `${SHORT_URL_BASE}/${item.short_code}`,
+    short_url: `${deps.shortUrlBase}/${item.short_code}`,
     long_url: item.long_url,
     title: item.title,
     is_active: item.is_active,
