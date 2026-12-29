@@ -45,7 +45,7 @@ BEGIN
   VALUES (NEW.short_code);
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 CREATE TRIGGER on_url_created
   AFTER INSERT ON urls
@@ -58,7 +58,8 @@ BEGIN
   SET total_clicks = total_clicks + 1, updated_at = now()
   WHERE short_code = code;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
+REVOKE ALL ON FUNCTION handle_new_url() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION increment_clicks(TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION increment_clicks(TEXT) TO service_role;
