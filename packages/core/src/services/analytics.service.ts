@@ -1,14 +1,14 @@
 import type { CoreDeps } from "../deps.js";
-import { ForbiddenError, NotFoundError } from "../errors/index.js";
+import {
+  ForbiddenError,
+  InternalError,
+  NotFoundError,
+} from "../errors/index.js";
 import type { CoreHooks } from "../hooks.js";
 import * as clickTotalRepository from "../repositories/click-total.repository.js";
 import * as scanRepository from "../repositories/scan.repository.js";
 import * as urlRepository from "../repositories/url.repository.js";
-import type {
-  AnalyticsPeriod,
-  AnalyticsResponse,
-  UrlScan,
-} from "../types/index.js";
+import type { AnalyticsPeriod, AnalyticsResponse } from "../types/index.js";
 import { PERIOD_DAYS } from "../types/index.js";
 
 const VALID_PERIODS: AnalyticsPeriod[] = [
@@ -65,7 +65,7 @@ export function computeSinceDate(period: AnalyticsPeriod): Date | null {
 export function buildBuckets(
   period: AnalyticsPeriod,
   linkCreatedAt: Date,
-  scans: { scanned_at: string }[],
+  earliestScanAt: string | null,
 ): Map<string, number> {
   const map = new Map<string, number>();
   const now = new Date();
@@ -93,15 +93,7 @@ export function buildBuckets(
       periodStart.setDate(periodStart.getDate() - (days - 1));
     } else {
       // 'all': start from earliest scan or link creation
-      if (scans.length > 0) {
-        const earliest = scans.reduce(
-          (min, s) => (s.scanned_at < min ? s.scanned_at : min),
-          scans[0].scanned_at,
-        );
-        periodStart = new Date(earliest);
-      } else {
-        periodStart = new Date(linkCreatedAt);
-      }
+      periodStart = new Date(earliestScanAt ?? linkCreatedAt);
     }
 
     // Clamp: don't show days before the link existed
@@ -124,27 +116,6 @@ export function buildBuckets(
   }
 
   return map;
-}
-
-/**
- * Generic helper to aggregate top values from scans by a given field.
- */
-function aggregateTop(
-  scans: Record<string, unknown>[],
-  field: string,
-  limit: number,
-): { value: string; clicks: number }[] {
-  const map = new Map<string, number>();
-  for (const scan of scans) {
-    const value = scan[field] as string | null;
-    if (value) {
-      map.set(value, (map.get(value) ?? 0) + 1);
-    }
-  }
-  return Array.from(map.entries())
-    .map(([value, clicks]) => ({ value, clicks }))
-    .sort((a, b) => b.clicks - a.clicks)
-    .slice(0, limit);
 }
 
 // --- Public service function ---
@@ -181,31 +152,33 @@ export async function getAnalytics(
   // Compute date range
   const sinceDate = computeSinceDate(period);
 
-  // Get total clicks and scans in parallel
-  const [{ data: clickTotal }, { data: scans }] = await Promise.all([
+  const [{ data: clickTotal }, { data, error }] = await Promise.all([
     clickTotalRepository.findByCode(deps.supabase, code),
-    scanRepository.findByCodeSince(deps.supabase, code, sinceDate),
+    scanRepository.getLinkAnalytics(
+      deps.supabase,
+      code,
+      sinceDate,
+      period === "24h",
+    ),
   ]);
 
-  const allScans = scans ?? [];
+  if (error || !data) {
+    throw new InternalError("Failed to fetch analytics");
+  }
+
+  const analytics = data as scanRepository.LinkAnalytics;
 
   // Build time-series buckets
   const linkCreatedAt = new Date(url.created_at);
-  const dailyMap = buildBuckets(period, linkCreatedAt, allScans);
+  const dailyMap = buildBuckets(
+    period,
+    linkCreatedAt,
+    analytics.earliest_scan_at,
+  );
 
-  for (const scan of allScans) {
-    if (period === "24h") {
-      // Group by hour: YYYY-MM-DDTHH
-      const key = scan.scanned_at.slice(0, 13);
-      if (dailyMap.has(key)) {
-        dailyMap.set(key, (dailyMap.get(key) ?? 0) + 1);
-      }
-    } else {
-      // Group by day: YYYY-MM-DD
-      const key = scan.scanned_at.slice(0, 10);
-      if (dailyMap.has(key)) {
-        dailyMap.set(key, (dailyMap.get(key) ?? 0) + 1);
-      }
+  for (const { key, clicks } of analytics.buckets) {
+    if (dailyMap.has(key)) {
+      dailyMap.set(key, clicks);
     }
   }
 
@@ -224,29 +197,31 @@ export async function getAnalytics(
       : (dailyMap.get(today) ?? 0);
 
   // Period clicks — total scans in the selected period
-  const periodClicks = allScans.length;
+  const periodClicks = analytics.period_clicks;
 
   // Top countries & cities
-  const topCountries = aggregateTop(allScans, "country", 10).map(
-    ({ value, clicks }) => ({ country: value, clicks }),
-  );
-  const topCities = aggregateTop(allScans, "city", 10).map(
-    ({ value, clicks }) => ({ city: value, clicks }),
-  );
+  const topCountries = analytics.top_countries.map(({ value, clicks }) => ({
+    country: value,
+    clicks,
+  }));
+  const topCities = analytics.top_cities.map(({ value, clicks }) => ({
+    city: value,
+    clicks,
+  }));
 
   // Device breakdown
   const devices = { mobile: 0, desktop: 0, tablet: 0, unknown: 0 };
-  for (const scan of allScans) {
-    const dt = scan.device_type as keyof typeof devices;
+  for (const { value, clicks } of analytics.devices) {
+    const dt = value as keyof typeof devices;
     if (dt in devices) {
-      devices[dt]++;
+      devices[dt] += clicks;
     } else {
-      devices.unknown++;
+      devices.unknown += clicks;
     }
   }
 
   // Recent scans
-  const recentScans = allScans.slice(0, 10) as UrlScan[];
+  const recentScans = analytics.recent_scans;
 
   return {
     short_code: code,

@@ -191,6 +191,44 @@ class Builder implements PromiseLike<unknown> {
   }
 }
 
+function tally(values: string[]) {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts]
+    .map(([value, clicks]) => ({ value, clicks }))
+    .sort(
+      (a, b) =>
+        b.clicks - a.clicks ||
+        (a.value < b.value ? -1 : a.value > b.value ? 1 : 0),
+    );
+}
+
+function linkAnalytics(
+  db: FakeDb,
+  code: string,
+  since: string | null,
+  hourly: boolean,
+) {
+  const at = (s: ScanRow) => String(s.scanned_at ?? "");
+  const all = db.url_scans.filter((s) => s.short_code === code);
+  const scans = all.filter((s) => !since || at(s) >= since);
+  const present = (field: string) =>
+    scans.map((s) => s[field]).filter((v): v is string => !!v);
+  return {
+    period_clicks: scans.length,
+    earliest_scan_at: all.length ? all.map(at).sort()[0] : null,
+    buckets: tally(scans.map((s) => at(s).slice(0, hourly ? 13 : 10)))
+      .map(({ value, clicks }) => ({ key: value, clicks }))
+      .sort((a, b) => (a.key < b.key ? -1 : 1)),
+    top_countries: tally(present("country")).slice(0, 10),
+    top_cities: tally(present("city")).slice(0, 10),
+    devices: tally(scans.map((s) => String(s.device_type ?? "unknown"))),
+    recent_scans: [...scans]
+      .sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0))
+      .slice(0, 10),
+  };
+}
+
 export function createFakeSupabase(db: FakeDb, tokens: Record<string, string>) {
   return {
     from: (table: string) => new Builder(db, table as Table),
@@ -203,6 +241,17 @@ export function createFakeSupabase(db: FakeDb, tokens: Record<string, string>) {
       if (fn === "count_user_monthly_clicks") {
         return Promise.resolve({
           data: db.monthlyClicks[args.p_user_id] ?? 0,
+          error: null,
+        });
+      }
+      if (fn === "get_link_analytics") {
+        const { p_code, p_since, p_hourly } = args as unknown as {
+          p_code: string;
+          p_since: string | null;
+          p_hourly: boolean;
+        };
+        return Promise.resolve({
+          data: linkAnalytics(db, p_code, p_since, p_hourly),
           error: null,
         });
       }

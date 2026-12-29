@@ -43,6 +43,12 @@ async function verifyOwnership(
   if (data.user_id !== userId) throw new ForbiddenError();
 }
 
+type ClickTotalEmbed = { total_clicks: number };
+
+function embeddedTotal(x: ClickTotalEmbed | ClickTotalEmbed[] | null) {
+  return (Array.isArray(x) ? x[0]?.total_clicks : x?.total_clicks) ?? 0;
+}
+
 // --- Public service functions ---
 
 export async function createLink(
@@ -210,9 +216,7 @@ export async function listLinks(
     expires_at: item.expires_at,
     created_at: item.created_at,
     updated_at: item.updated_at,
-    total_clicks:
-      (item.click_totals as { total_clicks: number }[] | null)?.[0]
-        ?.total_clicks ?? 0,
+    total_clicks: embeddedTotal(item.click_totals),
   }));
 
   return {

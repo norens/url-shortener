@@ -28,7 +28,18 @@ vi.mock("../repositories/cache.repository.js", () => ({
 
 vi.mock("../repositories/scan.repository.js", () => ({
   insertScan: vi.fn(async () => ({ error: null })),
-  findByCodeSince: vi.fn(async () => ({ data: [] })),
+  getLinkAnalytics: vi.fn(async () => ({
+    data: {
+      period_clicks: 0,
+      earliest_scan_at: null,
+      buckets: [],
+      top_countries: [],
+      top_cities: [],
+      devices: [],
+      recent_scans: [],
+    },
+    error: null,
+  })),
 }));
 
 vi.mock("../repositories/click-total.repository.js", () => ({

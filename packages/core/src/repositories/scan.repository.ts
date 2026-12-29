@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { UrlScan } from "../types/index.js";
 
 export async function insertScan(
   supabase: SupabaseClient,
@@ -30,4 +31,29 @@ export async function findByCodeSince(
   }
 
   return query;
+}
+
+type Tally = { value: string; clicks: number };
+
+export type LinkAnalytics = {
+  period_clicks: number;
+  earliest_scan_at: string | null;
+  buckets: { key: string; clicks: number }[];
+  top_countries: Tally[];
+  top_cities: Tally[];
+  devices: Tally[];
+  recent_scans: UrlScan[];
+};
+
+export async function getLinkAnalytics(
+  supabase: SupabaseClient,
+  code: string,
+  since: Date | null,
+  hourly: boolean,
+) {
+  return supabase.rpc("get_link_analytics", {
+    p_code: code,
+    p_since: since?.toISOString() ?? null,
+    p_hourly: hourly,
+  });
 }
