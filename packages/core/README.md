@@ -8,13 +8,26 @@ Redirect, links, clicks and analytics engine extracted from [Qurl](https://githu
 pnpm add @qurl/core hono zod @supabase/supabase-js
 ```
 
-`hono`, `zod` and `@supabase/supabase-js` are peer dependencies. The package is ESM only.
+`hono`, `zod` and `@supabase/supabase-js` are peer dependencies. The package is ESM only. The published `.d.ts` files reference Cloudflare types, so the consumer needs `@cloudflare/workers-types` installed and listed in its `tsconfig` `types`.
+
+Pin an exact version (no `^`): the package is pre-1.0 and a minor release can change behaviour or add a migration.
 
 ## Usage
 
 ```ts
+import { createClient } from "@supabase/supabase-js";
 import { createCore } from "@qurl/core";
+import { Hono } from "hono";
 import { hooks } from "./hooks";
+
+type Env = {
+  SUPABASE_URL: string;
+  SUPABASE_SERVICE_ROLE_KEY: string;
+  URL_CACHE: KVNamespace;
+};
+
+const createSupabaseClient = (url: string, key: string) =>
+  createClient(url, key, { auth: { persistSession: false } });
 
 export const core = createCore<Env>({
   shortUrlBase: () => "https://sho.rt",
@@ -25,13 +38,19 @@ export const core = createCore<Env>({
   hooks,
 });
 
+const app = new Hono<{ Bindings: Env }>();
+
 app.onError(core.errorHandler);
 app.route("/", core.routes.links);
 app.route("/", core.routes.analytics);
 app.route("/", core.routes.redirect);
+
+export default app;
 ```
 
-The links and analytics routes expect your auth middleware to set `userId` on the Hono context (see `CoreVariables`). Mount the redirect routes last, because they catch every path.
+The links and analytics routes expect your auth middleware to set `userId` on the Hono context (see `CoreVariables`). Mount the redirect routes last, because they catch every path. Codes starting with `api` and the code `health` never redirect.
+
+`routes.links` also serves the public `GET /api/resolve/:code`, so keep it outside your auth middleware or skip auth for that path.
 
 ## Hooks
 
@@ -46,6 +65,8 @@ All hooks are optional and receive `deps` (`supabase`, `kv`, `shortUrlBase`).
 ## Migrations
 
 `migrations/0001_core.sql` creates `urls`, `click_totals`, `url_scans`, their indexes, the `handle_new_url` trigger and the `increment_clicks` function. Row level security is enabled on all three tables without policies, so only the `service_role` key reaches them, and `increment_clicks` is executable by `service_role` only.
+
+Apply `0001` and `0002` in order. From 0.1.1 the analytics route calls `get_link_analytics`, so it needs `0002_link_analytics.sql`.
 
 Copy each migration from `node_modules/@qurl/core/migrations/` into your app's `supabase/migrations/` under your own number. Later core versions add new numbered files; copy the new ones when you upgrade. `urls.user_id` is a plain nullable `UUID` with no foreign key, so it can point at whatever user table your app has.
 
