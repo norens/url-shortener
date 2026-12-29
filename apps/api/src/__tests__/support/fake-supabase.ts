@@ -136,7 +136,9 @@ class Builder implements PromiseLike<unknown> {
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString(),
             }
-          : {}),
+          : this.table === "url_scans"
+            ? { scanned_at: new Date().toISOString() }
+            : {}),
         ...this.payload,
       };
       rows.push(row);
