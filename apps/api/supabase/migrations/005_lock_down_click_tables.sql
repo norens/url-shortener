@@ -1,3 +1,6 @@
+DROP POLICY IF EXISTS "public read" ON click_totals;
+DROP POLICY IF EXISTS "public read" ON url_scans;
+
 ALTER TABLE click_totals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE url_scans ENABLE ROW LEVEL SECURITY;
 
