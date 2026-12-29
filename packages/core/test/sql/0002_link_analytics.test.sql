@@ -1,3 +1,5 @@
+SET timezone = 'Pacific/Kiritimati';
+
 DO $$
 DECLARE
   r JSONB;

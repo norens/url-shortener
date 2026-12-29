@@ -5,7 +5,7 @@ STABLE
 SECURITY INVOKER
 AS $$
   WITH scans AS (
-    SELECT * FROM url_scans
+    SELECT id, scanned_at, country, city, device_type FROM url_scans
     WHERE short_code = p_code AND (p_since IS NULL OR scanned_at >= p_since)
   )
   SELECT jsonb_build_object(
@@ -43,7 +43,12 @@ AS $$
     ), '[]'::jsonb),
     'recent_scans', coalesce((
       SELECT jsonb_agg(to_jsonb(s) ORDER BY s.scanned_at DESC, s.id DESC)
-      FROM (SELECT * FROM scans ORDER BY scanned_at DESC, id DESC LIMIT 10) s
+      FROM (
+        SELECT * FROM url_scans
+        WHERE short_code = p_code AND (p_since IS NULL OR scanned_at >= p_since)
+        ORDER BY scanned_at DESC, id DESC
+        LIMIT 10
+      ) s
     ), '[]'::jsonb)
   );
 $$;
