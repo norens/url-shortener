@@ -1,4 +1,4 @@
-import { createCore } from "@qurl/core";
+import { createCore } from "@nazarf/qurl-core";
 import { SHORT_URL_BASE } from "@qurl/shared";
 import { hooks } from "./hooks";
 import { createSupabaseClient } from "./lib/supabase";

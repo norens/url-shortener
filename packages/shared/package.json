@@ -10,6 +10,6 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
-    "@qurl/core": "workspace:*"
+    "@nazarf/qurl-core": "workspace:*"
   }
 }

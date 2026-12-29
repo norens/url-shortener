@@ -3,7 +3,7 @@ import {
   LimitReachedError,
   RateLimitError,
   urlRepository,
-} from "@qurl/core";
+} from "@nazarf/qurl-core";
 import type { Profile } from "@qurl/shared";
 import { PLAN_LIMITS } from "@qurl/shared";
 import * as cacheRepo from "./repositories/cache.repository";

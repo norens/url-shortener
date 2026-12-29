@@ -1,11 +1,11 @@
-# @qurl/core
+# @nazarf/qurl-core
 
 Redirect, links, clicks and analytics engine extracted from [Qurl](https://github.com/norens/url-shortener). It is a set of Hono routes for Cloudflare Workers, backed by Supabase (Postgres) and a KV namespace.
 
 ## Install
 
 ```bash
-pnpm add @qurl/core hono zod @supabase/supabase-js
+pnpm add @nazarf/qurl-core hono zod @supabase/supabase-js
 ```
 
 `hono`, `zod` and `@supabase/supabase-js` are peer dependencies. The package is ESM only. The published `.d.ts` files reference Cloudflare types, so the consumer needs `@cloudflare/workers-types` installed and listed in its `tsconfig` `types`.
@@ -16,7 +16,7 @@ Pin an exact version (no `^`): the package is pre-1.0 and a minor release can ch
 
 ```ts
 import { createClient } from "@supabase/supabase-js";
-import { createCore } from "@qurl/core";
+import { createCore } from "@nazarf/qurl-core";
 import { Hono } from "hono";
 import { hooks } from "./hooks";
 
@@ -68,7 +68,7 @@ All hooks are optional and receive `deps` (`supabase`, `kv`, `shortUrlBase`).
 
 Apply `0001` and `0002` in order. From 0.1.1 the analytics route calls `get_link_analytics`, so it needs `0002_link_analytics.sql`.
 
-Copy each migration from `node_modules/@qurl/core/migrations/` into your app's `supabase/migrations/` under your own number. Later core versions add new numbered files; copy the new ones when you upgrade. `urls.user_id` is a plain nullable `UUID` with no foreign key, so it can point at whatever user table your app has.
+Copy each migration from `node_modules/@nazarf/qurl-core/migrations/` into your app's `supabase/migrations/` under your own number. Later core versions add new numbered files; copy the new ones when you upgrade. `urls.user_id` is a plain nullable `UUID` with no foreign key, so it can point at whatever user table your app has.
 
 ## KV caching
 

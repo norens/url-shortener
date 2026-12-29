@@ -7,7 +7,7 @@ mixed with SaaS concerns (plans, profiles, link/click limits, anonymous links, r
 
 A second product needs the same engine: a private shortener for HutsHub (team-only, own short
 domain, links only to hutshub.com). Instead of forking Qurl, the generic engine becomes a package,
-`@qurl/core`, that lives in this monorepo (`packages/core`) and is published to npm. Qurl uses it
+`@nazarf/qurl-core`, that lives in this monorepo (`packages/core`) and is published to npm. Qurl uses it
 through the workspace; the HutsHub app (its own repo) installs it from npm and adds its own rules.
 
 **Why a package and not a fork:** a fork drifts. Every core fix has to be merged by hand, and after
@@ -27,9 +27,9 @@ needs are a separate design that comes next; this design only checks on paper th
 
 ## Goals
 
-- `@qurl/core` lives in `packages/core` and is published to npm (public, MIT) with semver and a
+- `@nazarf/qurl-core` lives in `packages/core` and is published to npm (public, MIT) with semver and a
   changelog.
-- Qurl's API runs on `@qurl/core` with **no change in behavior**: same routes, same request and
+- Qurl's API runs on `@nazarf/qurl-core` with **no change in behavior**: same routes, same request and
   response shapes, same status codes, same DB schema, same KV keys. This is proved by
   characterization tests written before the move, not assumed.
 - Core contains no SaaS logic: no plans, profiles, limits, anonymous links, or rate limiting.
@@ -87,7 +87,7 @@ Cloudflare Workers + KV, built on this core.
 
 ## Boundary: what goes where
 
-### `@qurl/core`
+### `@nazarf/qurl-core`
 
 | Area | Contents (from current `apps/api/src`) |
 |---|---|
@@ -117,7 +117,7 @@ Cloudflare Workers + KV, built on this core.
 One factory binds configuration once; routes and services come out bound to it.
 
 ```ts
-import { createCore } from "@qurl/core";
+import { createCore } from "@nazarf/qurl-core";
 
 const core = createCore<Env>({
   shortUrlBase: (env) => env.SHORT_URL_BASE,
@@ -167,8 +167,8 @@ Rules:
 ### Package shape
 
 - Entry points:
-  - `@qurl/core`: factory, routes, services, errors (Workers code, imports Hono and Supabase).
-  - `@qurl/core/types`: types and constants only, no runtime imports from Hono or Supabase. Safe for
+  - `@nazarf/qurl-core`: factory, routes, services, errors (Workers code, imports Hono and Supabase).
+  - `@nazarf/qurl-core/types`: types and constants only, no runtime imports from Hono or Supabase. Safe for
     the Next.js web app.
 - Inside the workspace, Qurl consumes the core's TypeScript source (the same way it consumes
   `@qurl/shared` today, so `dev`, `typecheck` and `test` need no build step). The published package
@@ -182,7 +182,7 @@ Rules:
 
 ### `@qurl/shared` after the move
 
-Keeps `Profile`, `PLAN_LIMITS`, anonymous-link constants. Re-exports `@qurl/core/types`, so
+Keeps `Profile`, `PLAN_LIMITS`, anonymous-link constants. Re-exports `@nazarf/qurl-core/types`, so
 `apps/web` imports (`AnalyticsResponse`, `LinkWithClicks`, `PaginatedResponse`, `ShortenRequest`,
 `ShortenResponse`, `UrlScan`) keep working unchanged.
 
@@ -235,7 +235,7 @@ What the check found:
   key to `profiles`, and RLS is enabled with service-role policies only. A new deployment (HutsHub)
   applies it, then its own migrations.
 - Future core migrations (`0002_…`) are applied by both apps. An app copies the file from
-  `@qurl/core/migrations/` into its own `supabase/migrations/` under its own number (inside the
+  `@nazarf/qurl-core/migrations/` into its own `supabase/migrations/` under its own number (inside the
   monorepo Qurl copies it from `packages/core/migrations/`). The core changelog says when a release
   has a migration.
 - Every core migration must apply cleanly both to Qurl's existing schema and to a DB built from
@@ -258,9 +258,9 @@ What the check found:
   overrides OIDC. The very first publish of a new package: either npm staged publishing (now able to
   create new packages) or one manual `npm publish` from the laptop, then configure the trusted
   publisher (`npm trust` on npm ≥ 11.10 or the npm website).
-- Only `@qurl/core` is published; `apps/*` and `@qurl/shared` stay private.
+- Only `@nazarf/qurl-core` is published; `apps/*` and `@qurl/shared` stay private.
 - Versioning: `0.x` (see One-way doors); breaking changes bump the minor in `0.x`.
-- If the npm scope `@qurl` is taken, use `@norens/qurl-core`.
+- The npm scope `@qurl` is taken by another product, so the package is `@nazarf/qurl-core`.
 
 ## Deploy and observability
 

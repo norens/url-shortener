@@ -26,9 +26,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm --filter @qurl/core typecheck
+      - run: pnpm --filter @nazarf/qurl-core typecheck
 
-      - run: pnpm --filter @qurl/core test
+      - run: pnpm --filter @nazarf/qurl-core test
 
       - uses: changesets/action@v1
         with:

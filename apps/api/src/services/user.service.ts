@@ -1,4 +1,4 @@
-import { type Deps, urlRepository } from "@qurl/core";
+import { type Deps, urlRepository } from "@nazarf/qurl-core";
 import * as profileRepo from "../repositories/profile.repository";
 
 export async function getProfile(deps: Deps, userId: string) {

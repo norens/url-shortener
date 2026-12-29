@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { RateLimitError } from "@qurl/core";
+import { RateLimitError } from "@nazarf/qurl-core";
 import {
   ANONYMOUS_LINK_EXPIRY_DAYS,
   ANONYMOUS_RATE_LIMIT,

@@ -1,4 +1,4 @@
-# @qurl/core
+# @nazarf/qurl-core
 
 ## 0.1.0
 
