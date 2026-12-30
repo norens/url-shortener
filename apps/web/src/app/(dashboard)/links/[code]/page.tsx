@@ -7,6 +7,7 @@ import { Breakdown } from "@/components/analytics/Breakdown";
 import { ClicksChart } from "@/components/analytics/ClicksChart";
 import { EditLinkForm } from "@/components/EditLinkForm";
 import { Page } from "@/components/Page";
+import { QrCode } from "@/components/QrCode";
 import { Button, LoadError, StatusLine } from "@/components/ui";
 import { useApiSWR } from "@/hooks/useApiSWR";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
@@ -50,6 +51,7 @@ type LinkHeaderProps = { link: LinkWithClicks; onChanged: () => void };
 
 function LinkHeader({ link, onChanged }: LinkHeaderProps) {
   const [editing, setEditing] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const router = useRouter();
@@ -81,7 +83,7 @@ function LinkHeader({ link, onChanged }: LinkHeaderProps) {
           </p>
           {state !== "active" && <p className="mt-1">{STATE_LABELS[state]}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             ref={editButton}
             variant="outline"
@@ -89,6 +91,13 @@ function LinkHeader({ link, onChanged }: LinkHeaderProps) {
             onClick={() => setEditing(!editing)}
           >
             Edit
+          </Button>
+          <Button
+            variant="outline"
+            aria-expanded={showQr}
+            onClick={() => setShowQr(!showQr)}
+          >
+            QR code
           </Button>
           <Button
             variant="compact"
@@ -102,6 +111,7 @@ function LinkHeader({ link, onChanged }: LinkHeaderProps) {
       <StatusLine tone="danger">
         {blocked && copyBlocked(link.short_url)}
       </StatusLine>
+      {showQr && <QrCode shortUrl={link.short_url} code={link.short_code} />}
       {editing && (
         <EditLinkForm link={link} onSaved={onSaved} onCancel={close} />
       )}

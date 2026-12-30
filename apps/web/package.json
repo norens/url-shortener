@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@nazarf/qrforge": "^0.1.0",
     "@opennextjs/cloudflare": "^1.18.0",
     "@qurl/shared": "workspace:*",
     "@supabase/ssr": "^0.9.0",

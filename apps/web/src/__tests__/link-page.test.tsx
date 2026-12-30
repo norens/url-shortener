@@ -152,6 +152,28 @@ describe("editing", () => {
   });
 });
 
+describe("the QR code", () => {
+  it("opens on request and offers both files", async () => {
+    await open();
+    const toggle = await screen.findByRole("button", { name: "QR code" });
+    expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(
+      await screen.findByRole("img", { name: "QR code for q.nazarf.dev/cv" }),
+    ).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg\+xml/));
+    expect(screen.getByRole("link", { name: "Download SVG" })).toHaveAttribute(
+      "download",
+      "cv-qr.svg",
+    );
+    expect(
+      screen.getByRole("button", { name: "Download PNG" }),
+    ).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
+  });
+});
+
 describe("clicks", () => {
   it("counts the period and describes the chart", async () => {
     await open();

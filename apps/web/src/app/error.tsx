@@ -6,10 +6,9 @@ import { Button } from "@/components/ui";
 
 type ErrorPageProps = {
   error: Error & { digest?: string };
-  reset: () => void;
 };
 
-export default function ErrorPage({ error, reset }: ErrorPageProps) {
+export default function ErrorPage({ error }: ErrorPageProps) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -19,7 +18,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
       <h1 className="text-[28px] leading-tight font-medium tracking-tight">
         This page did not load
       </h1>
-      <Button onClick={reset} className="mt-6">
+      <Button onClick={() => window.location.reload()} className="mt-6">
         Try again
       </Button>
     </Page>
