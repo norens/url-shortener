@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
 
 export function errorMessage(body: unknown, status: number): string {
   const error = (body as { error?: unknown } | null)?.error;
@@ -27,26 +26,35 @@ async function getAuthHeaders(): Promise<HeadersInit> {
   };
 }
 
-async function apiFetch<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
-  const headers = await getAuthHeaders();
-  const res = await fetch(`${API_URL}${path}`, {
-    method,
-    headers,
-    ...(body !== undefined && { body: JSON.stringify(body) }),
-  });
+export async function request<T>(path: string, init: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, init);
+  } catch {
+    throw new Error(
+      "Could not reach the server. Check your connection and try again.",
+    );
+  }
 
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     throw new Error(errorMessage(data, res.status));
   }
 
-  // Handle 204 No Content and similar
   const text = await res.text();
   return text ? JSON.parse(text) : (undefined as T);
+}
+
+async function apiFetch<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  return request<T>(path, {
+    method,
+    headers: await getAuthHeaders(),
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  });
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
