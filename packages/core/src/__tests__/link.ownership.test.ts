@@ -1,6 +1,8 @@
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Deps } from "../deps.js";
 import { NotFoundError } from "../errors/index.js";
+import { deactivate } from "../repositories/url.repository.js";
 import { deleteLink, updateLink } from "../services/link.service.js";
 
 function transferredLink() {
@@ -61,5 +63,29 @@ describe("a link that changes owner after the ownership check", () => {
     await expect(write(deps)).rejects.toThrow(NotFoundError);
     expect(row).toMatchObject({ title: "theirs", is_active: true });
     expect(kv.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("deactivate without an owner", () => {
+  it("does not ask for the row back", async () => {
+    const requests: { url: string; prefer: string | null }[] = [];
+    const supabase = createClient("https://db.example", "key", {
+      global: {
+        fetch: async (input, init) => {
+          requests.push({
+            url: String(input),
+            prefer: new Headers(init?.headers).get("prefer"),
+          });
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+
+    const { data, error } = await deactivate(supabase, "missing");
+
+    expect({ data, error }).toEqual({ data: null, error: null });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toMatch(/short_code=eq\.missing$/);
+    expect(requests[0].prefer ?? "").not.toContain("return=representation");
   });
 });

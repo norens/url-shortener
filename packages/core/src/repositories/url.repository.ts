@@ -91,12 +91,12 @@ export async function deactivate(
   code: string,
   userId?: string,
 ) {
-  let query = supabase
+  const query = supabase
     .from("urls")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("short_code", code);
-  if (userId !== undefined) query = query.eq("user_id", userId);
-  return query.select().single();
+  if (userId === undefined) return query;
+  return query.eq("user_id", userId).select().single();
 }
 
 export interface ListOptions {
