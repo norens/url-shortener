@@ -195,10 +195,15 @@ export async function updateLink(
     deps.supabase,
     code,
     newCode ? { ...fields, short_code: newCode } : fields,
+    userId,
   );
 
   if (error?.code === "23505") {
     throw new ConflictError("This alias is already taken");
+  }
+
+  if (error?.code === "PGRST116") {
+    throw new NotFoundError("Link not found");
   }
 
   if (error || !data) {
@@ -217,7 +222,11 @@ export async function updateLink(
 export async function deleteLink(deps: Deps, userId: string, code: string) {
   await verifyOwnership(deps, userId, code);
 
-  const { error } = await urlRepository.deactivate(deps.supabase, code);
+  const { error } = await urlRepository.deactivate(deps.supabase, code, userId);
+
+  if (error?.code === "PGRST116") {
+    throw new NotFoundError("Link not found");
+  }
 
   if (error) {
     throw new InternalError("Failed to deactivate link");

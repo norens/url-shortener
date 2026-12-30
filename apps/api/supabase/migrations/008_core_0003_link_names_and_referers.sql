@@ -49,7 +49,7 @@ AS $$
     'top_referers', coalesce((
       SELECT jsonb_agg(jsonb_build_object('value', value, 'clicks', clicks) ORDER BY clicks DESC, value)
       FROM (
-        SELECT coalesce(lower(substring(referer from '^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?(?:[wW]{3}\.)?([^/:?#]+)')), '') AS value,
+        SELECT coalesce(lower(substring(referer from '^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?(?:[wW]{3}\.)?([^/:?#\s]+)(?:[/:?#]|$)')), '') AS value,
                count(*)::int AS clicks
         FROM scans GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 10
       ) t

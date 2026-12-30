@@ -76,20 +76,27 @@ export async function update(
   supabase: SupabaseClient,
   code: string,
   updates: Record<string, unknown>,
+  userId?: string,
 ) {
-  return supabase
+  let query = supabase
     .from("urls")
     .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq("short_code", code)
-    .select()
-    .single();
+    .eq("short_code", code);
+  if (userId !== undefined) query = query.eq("user_id", userId);
+  return query.select().single();
 }
 
-export async function deactivate(supabase: SupabaseClient, code: string) {
-  return supabase
+export async function deactivate(
+  supabase: SupabaseClient,
+  code: string,
+  userId?: string,
+) {
+  let query = supabase
     .from("urls")
     .update({ is_active: false, updated_at: new Date().toISOString() })
     .eq("short_code", code);
+  if (userId !== undefined) query = query.eq("user_id", userId);
+  return query.select().single();
 }
 
 export interface ListOptions {
