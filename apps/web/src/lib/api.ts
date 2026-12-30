@@ -1,6 +1,15 @@
 import { createClient } from "@/lib/supabase/client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
+
+export function errorMessage(body: unknown, status: number): string {
+  const error = (body as { error?: unknown } | null)?.error;
+  if (typeof error === "string") return error;
+  const issues = (error as { issues?: { message: string }[] } | undefined)
+    ?.issues;
+  return issues?.[0]?.message ?? `Something went wrong (${status})`;
+}
 
 async function getAuthHeaders(): Promise<HeadersInit> {
   const supabase = createClient();
@@ -31,8 +40,8 @@ async function apiFetch<T>(
   });
 
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error ?? `API error: ${res.status}`);
+    const data = await res.json().catch(() => null);
+    throw new Error(errorMessage(data, res.status));
   }
 
   // Handle 204 No Content and similar

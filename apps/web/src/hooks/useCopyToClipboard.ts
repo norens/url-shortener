@@ -7,9 +7,14 @@ export function useCopyToClipboard(timeout = 2000) {
 
   const copy = useCallback(
     async (text: string) => {
-      await navigator.clipboard.writeText(text);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        return false;
+      }
       setCopied(text);
       setTimeout(() => setCopied(null), timeout);
+      return true;
     },
     [timeout],
   );
