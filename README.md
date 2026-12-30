@@ -13,6 +13,7 @@ Free URL shortener with analytics. Shorten links, track clicks, see where they c
 
 - Free URL shortening with custom aliases
 - Click analytics (countries, cities, devices, referrers)
+- QR code for every link, as PNG or SVG
 - Plan-based limits (Free / Pro / Business)
 - Anonymous links (no sign-up required, 7-day expiry)
 - Sub-50ms redirects via Cloudflare's edge network

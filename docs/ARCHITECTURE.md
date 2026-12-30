@@ -84,7 +84,7 @@ apps/web/src/
 │   ├── ui.tsx            Button, TextField, StatusLine, LoadError
 │   ├── auth/             AuthForm (shared login/signup form)
 │   ├── analytics/        ClicksChart, Breakdown
-│   └── ...               ShortenForm, LinkRow, EditLinkForm
+│   └── ...               ShortenForm, LinkRow, EditLinkForm, QrCode
 ├── hooks/
 │   ├── useCopyToClipboard.ts   Clipboard API with timeout reset
 │   ├── useApiSWR.ts            SWR wrapper with auth headers via apiFetch
