@@ -1,5 +1,20 @@
 # @nazarf/qurl-core
 
+## 0.2.0
+### Minor Changes
+
+- 9432586: Apply migration `0003_link_names_and_referers.sql` before upgrading.
+  
+  - Names can be up to 50 characters, and `PATCH /api/links/:code` renames a link through `alias`.
+  - Link analytics return `top_referers`.
+  - Bots, link previews, prefetches and `HEAD` requests are redirected but not counted. `isBot` is exported.
+  - With the optional `previewUrl`, `code+` redirects to your preview page.
+  - `LinkWithClicks.short_url` and `AnalyticsResponse.top_referers` are new required fields.
+
+### Patch Changes
+
+- 33ba752: Add `GET /api/links/:code`. Escape the links search, so commas, quotes, parentheses, `%` and `_` match literally. Aliases that only start with `api` now redirect; `api` and `health` are rejected as aliases.
+
 ## 0.1.1
 ### Patch Changes
 
