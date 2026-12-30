@@ -20,6 +20,7 @@ Free URL shortener with analytics. Shorten links, track clicks, see where they c
 
 **Live:** [qurl.nazarf.dev](https://qurl.nazarf.dev)
 **API:** [api.qurl.nazarf.dev](https://api.qurl.nazarf.dev/health)
+**Short links:** `q.nazarf.dev`
 **GitHub:** [norens/url-shortener](https://github.com/norens/url-shortener)
 
 ## Stack
@@ -91,7 +92,9 @@ make clean           # Clean build artifacts and node_modules
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
+| `GET` | `/` | - | Redirect to the web app |
 | `GET` | `/:code` | - | Redirect (302) |
+| `GET` | `/:code+` | - | Redirect to the link preview page |
 | `POST` | `/api/shorten` | JWT | Create short link |
 | `POST` | `/api/shorten/anonymous` | - | Create anonymous link (7-day expiry) |
 | `GET` | `/api/resolve/:code` | - | Resolve without redirect |

@@ -9,6 +9,8 @@ enabled = true
 
 [vars]
 ENVIRONMENT = "production"
+SHORT_URL_BASE = "https://q.nazarf.dev"
+WEB_URL = "https://qurl.nazarf.dev"
 
 [[kv_namespaces]]
 binding = "URL_CACHE"
@@ -17,6 +19,8 @@ id = "156b39cc51ad4e86b92d3f62d36a9f32"
 [env.dev]
 [env.dev.vars]
 ENVIRONMENT = "development"
+SHORT_URL_BASE = "http://localhost:8787"
+WEB_URL = "http://localhost:3000"
 
 [[env.dev.kv_namespaces]]
 binding = "URL_CACHE"
@@ -24,4 +28,8 @@ id = "26c7665d606343b3a3f6bf8d8869fa95"
 
 [[routes]]
 pattern = "api.qurl.nazarf.dev"
+custom_domain = true
+
+[[routes]]
+pattern = "q.nazarf.dev"
 custom_domain = true

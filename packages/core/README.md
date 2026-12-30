@@ -71,7 +71,9 @@ Bots, link previews, prefetches and `HEAD` requests are redirected but not count
 
 `migrations/0001_core.sql` creates `urls`, `click_totals`, `url_scans`, their indexes, the `handle_new_url` trigger and the `increment_clicks` function. Row level security is enabled on all three tables without policies, so only the `service_role` key reaches them, and `increment_clicks` is executable by `service_role` only.
 
-Apply `0001` and `0002` in order. From 0.1.1 the analytics route calls `get_link_analytics`, so it needs `0002_link_analytics.sql`.
+`migrations/0002_link_analytics.sql` adds the `get_link_analytics` function. `migrations/0003_link_names_and_referers.sql` widens `short_code` to 64 characters, makes renaming a link carry its clicks over and adds `top_referers` to the analytics.
+
+Apply `0001`, `0002` and `0003` in order. From 0.1.1 the analytics route calls `get_link_analytics`, so it needs `0002_link_analytics.sql`. From 0.2.0 apply `0003_link_names_and_referers.sql` before you upgrade.
 
 Copy each migration from `node_modules/@nazarf/qurl-core/migrations/` into your app's `supabase/migrations/` under your own number. Later core versions add new numbered files; copy the new ones when you upgrade. `urls.user_id` is a plain nullable `UUID` with no foreign key, so it can point at whatever user table your app has.
 

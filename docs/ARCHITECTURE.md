@@ -94,7 +94,7 @@ apps/web/src/
 
 ## Data Flow: Redirect
 
-When a user visits a short link (`qurl.cc/:code`):
+When a user visits a short link (`q.nazarf.dev/:code`):
 
 1. API receives `GET /:code`
 2. **KV cache check** -- look up `redirect:{code}` in Cloudflare KV

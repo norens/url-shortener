@@ -124,6 +124,10 @@ Migration files live in `apps/api/supabase/migrations/`:
 | `002_anonymous_links.sql` | Nullable `user_id`, updated default `links_limit`, service role INSERT policy |
 | `003_analytics_retention.sql` | `cleanup_expired_analytics` scheduled function |
 | `004_monthly_clicks.sql` | `count_user_monthly_clicks` RPC |
+| `005_lock_down_click_tables.sql` | Removes public read on click tables, restricts function execution and `search_path` |
+| `006_core_0002_link_analytics.sql` | Core migration 0002: `get_link_analytics` RPC |
+| `007_revoke_direct_writes.sql` | Removes direct client writes to `profiles` and `urls` |
+| `008_core_0003_link_names_and_referers.sql` | Core migration 0003: 64-character short codes, renaming cascades to clicks, `top_referers` |
 
 To run migrations against a local Supabase instance:
 

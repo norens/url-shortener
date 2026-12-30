@@ -1,11 +1,11 @@
 import { createCore } from "@nazarf/qurl-core";
-import { SHORT_URL_BASE } from "@qurl/shared";
 import { hooks } from "./hooks";
 import { createSupabaseClient } from "./lib/supabase";
 import type { Env } from "./types";
 
 export const core = createCore<Env>({
-  shortUrlBase: () => SHORT_URL_BASE,
+  shortUrlBase: (env) => env.SHORT_URL_BASE,
+  previewUrl: (env, code) => `${env.WEB_URL}/p/${code}`,
   deps: (env) => ({
     supabase: createSupabaseClient(
       env.SUPABASE_URL,

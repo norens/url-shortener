@@ -81,6 +81,15 @@ describe("public API characterization", () => {
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
+  it.each([
+    ["/", "https://qurl.nazarf.dev"],
+    ["/cv+", "https://qurl.nazarf.dev/p/cv"],
+  ])("GET %s redirects to the site", async (path, location) => {
+    const res = await call(path);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe(location);
+  });
+
   it("OPTIONS /api/links allows the qurl origin", async () => {
     const res = await call("/api/links", {
       method: "OPTIONS",
@@ -213,9 +222,7 @@ describe("public API characterization", () => {
       "short_url",
     ]);
     expect(body.short_code).toMatch(/^[0-9A-Za-z]{7}$/);
-    expect(body.short_url).toBe(
-      `https://api.qurl.nazarf.dev/${body.short_code}`,
-    );
+    expect(body.short_url).toBe(`https://q.nazarf.dev/${body.short_code}`);
     expect(
       Math.abs(Date.parse(body.expires_at) - (Date.now() + 7 * 86400000)),
     ).toBeLessThan(60000);

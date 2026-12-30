@@ -149,7 +149,7 @@ describe("authenticated API characterization", () => {
     });
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({
-      error: "Link limit reached. Upgrade your plan for more links.",
+      error: "You have reached the limit of 2 links.",
     });
   });
 
