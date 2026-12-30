@@ -23,3 +23,9 @@ export function linkState(
 export function httpHref(url: string): string | undefined {
   return HTTP_URL.test(url) && URL.canParse(url) ? url : undefined;
 }
+
+export function clicksLabel(clicks: number): string {
+  return `${clicks.toLocaleString("en-US")} ${clicks === 1 ? "click" : "clicks"}`;
+}
+
+export const STATE_LABELS = { off: "Turned off", expired: "Expired" };

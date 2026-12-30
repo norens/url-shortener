@@ -2,6 +2,7 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 
 const BUTTON_VARIANTS = {
   primary: "h-12 rounded-lg bg-ink px-6 font-medium text-bg",
+  compact: "h-11 rounded-lg bg-ink px-4 font-medium text-bg",
   outline: "h-11 rounded-lg border border-edge px-4",
   plain: "h-11",
 };
@@ -70,5 +71,18 @@ export function StatusLine({ children, tone = "mute" }: StatusLineProps) {
     >
       {children}
     </output>
+  );
+}
+
+type LoadErrorProps = { error: Error; onRetry: () => void };
+
+export function LoadError({ error, onRetry }: LoadErrorProps) {
+  return (
+    <div role="alert" className="mt-4">
+      <p className="text-danger">{error.message}</p>
+      <Button variant="outline" onClick={onRetry} className="mt-3">
+        Try again
+      </Button>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { LinkRow } from "@/components/LinkRow";
 import { Page } from "@/components/Page";
-import { Button, StatusLine, TextField } from "@/components/ui";
+import { Button, LoadError, StatusLine, TextField } from "@/components/ui";
 import { useApiSWR } from "@/hooks/useApiSWR";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { apiPost } from "@/lib/api";
@@ -125,14 +125,7 @@ export default function LinksPage() {
       </form>
       <StatusLine tone={failed ? "danger" : "mute"}>{status}</StatusLine>
 
-      {error && (
-        <div role="alert" className="mt-4">
-          <p className="text-danger">{error.message}</p>
-          <Button variant="outline" onClick={() => mutate()} className="mt-3">
-            Try again
-          </Button>
-        </div>
-      )}
+      {error && <LoadError error={error} onRetry={() => mutate()} />}
       {isLoading && !data && <p className="mt-4 text-mute">Loading</p>}
       {data && data.data.length > 0 && (
         <ul className="mt-4">

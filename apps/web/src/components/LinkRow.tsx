@@ -1,7 +1,12 @@
 import type { LinkWithClicks } from "@qurl/shared";
 import Link from "next/link";
 import { Button } from "@/components/ui";
-import { linkState, withoutScheme } from "@/lib/links";
+import {
+  clicksLabel,
+  linkState,
+  STATE_LABELS,
+  withoutScheme,
+} from "@/lib/links";
 
 type LinkRowProps = {
   link: LinkWithClicks;
@@ -11,8 +16,8 @@ type LinkRowProps = {
 
 export function LinkRow({ link, copied, onCopy }: LinkRowProps) {
   const state = linkState(link);
-  const clicks = `${link.total_clicks.toLocaleString("en-US")} ${link.total_clicks === 1 ? "click" : "clicks"}`;
-  const note = { active: clicks, expired: "Expired", off: "Turned off" }[state];
+  const note =
+    state === "active" ? clicksLabel(link.total_clicks) : STATE_LABELS[state];
   const action = copied ? "Copied" : "Copy";
 
   return (
