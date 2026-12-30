@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSWRConfig } from "swr";
 import { createClient } from "@/lib/supabase/client";
 
 export function useAuth() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const { mutate } = useSWRConfig();
   const supabase = createClient();
 
   async function signIn(email: string, password: string) {
@@ -53,16 +55,19 @@ export function useAuth() {
   }
 
   async function signInWithGoogle() {
-    await supabase.auth.signInWithOAuth({
+    setError("");
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/callback`,
       },
     });
+    if (error) setError(error.message);
   }
 
   async function signOut() {
     await supabase.auth.signOut();
+    await mutate(() => true, undefined, { revalidate: false });
     router.push("/login");
     router.refresh();
   }
