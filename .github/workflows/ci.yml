@@ -97,6 +97,7 @@ jobs:
             run "$f"
           done
           for f in packages/core/test/sql/*.test.sql; do run "$f"; done
+          for f in apps/api/supabase/test/*.test.sql; do run "$f"; done
 
       - name: Fresh database from core migrations
         run: |

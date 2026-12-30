@@ -108,9 +108,9 @@ Scheduled cleanup function. Deletes `url_scans` rows based on plan retention:
 
 All tables have RLS enabled. Key policies:
 
-**profiles**: Users can SELECT and UPDATE their own row (`auth.uid() = id`).
+**profiles**: Users can SELECT their own row (`auth.uid() = id`). `anon` and `authenticated` have no INSERT, UPDATE, DELETE or TRUNCATE privilege on it.
 
-**urls**: Users can SELECT, INSERT, UPDATE, DELETE their own rows (`auth.uid() = user_id`). The service role can SELECT all rows (for redirects) and INSERT rows (for anonymous links).
+**urls**: Users can SELECT their own rows (`auth.uid() = user_id`). `anon` and `authenticated` have no INSERT, UPDATE, DELETE or TRUNCATE privilege on it; all writes go through the API. The service role can SELECT all rows (for redirects) and INSERT rows (for anonymous links).
 
 **click_totals / url_scans**: No user-facing RLS policies; accessed exclusively through RPC functions or the service role.
 
