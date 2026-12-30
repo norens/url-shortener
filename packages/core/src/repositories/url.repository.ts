@@ -1,4 +1,8 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type {
+  PostgrestSingleResponse,
+  SupabaseClient,
+} from "@supabase/supabase-js";
+import type { Url } from "../types/index.js";
 
 const ALLOWED_SORT_COLUMNS = [
   "created_at",
@@ -90,7 +94,7 @@ export async function deactivate(
   supabase: SupabaseClient,
   code: string,
   userId?: string,
-) {
+): Promise<PostgrestSingleResponse<Url | null>> {
   const query = supabase
     .from("urls")
     .update({ is_active: false, updated_at: new Date().toISOString() })
