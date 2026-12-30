@@ -116,6 +116,36 @@ describe("public API characterization", () => {
     ).toBe(1);
   });
 
+  it.each<[string, RequestInit]>([
+    ["a bot", { headers: { "user-agent": "TelegramBot (like TwitterBot)" } }],
+    [
+      "a HEAD request",
+      { method: "HEAD", headers: { "user-agent": IPHONE_UA } },
+    ],
+    [
+      "a prefetch",
+      { headers: { "user-agent": IPHONE_UA, "sec-purpose": "prefetch" } },
+    ],
+    [
+      "a prerender prefetch in any case",
+      { headers: { "sec-purpose": "Prefetch;prerender" } },
+    ],
+  ])("redirects %s without counting it", async (_, init) => {
+    db.profiles.push({ id: "owner", plan: "free", links_limit: 10 });
+    seed(url("bot1234", { user_id: "owner" }));
+
+    const res = await call("/bot1234", init);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("https://example.com/a");
+    expect(db.url_scans).toHaveLength(0);
+    expect(db.click_totals[0].total_clicks).toBe(0);
+    expect(await env.URL_CACHE.get("clicks_check:user:owner")).toBeNull();
+
+    await call("/bot1234", { headers: { "user-agent": IPHONE_UA } });
+    expect(db.url_scans).toHaveLength(1);
+    expect(db.click_totals[0].total_clicks).toBe(1);
+  });
+
   it("unknown code returns 404", async () => {
     const res = await call("/nope123");
     expect(res.status).toBe(404);

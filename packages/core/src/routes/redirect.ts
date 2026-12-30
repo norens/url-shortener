@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { CoreDeps } from "../deps.js";
 import type { CoreHooks } from "../hooks.js";
+import { isBot } from "../lib/bot.js";
 import { trackClickIfAllowed } from "../services/click.service.js";
 import { resolveLink } from "../services/link.service.js";
 import { RESERVED_CODES } from "../types/index.js";
@@ -25,16 +26,24 @@ export function redirectRoutes(
       c.executionCtx.waitUntil(cachePromise);
     }
 
-    const meta = {
-      country: c.req.header("cf-ipcountry") ?? null,
-      city: c.req.header("cf-ipcity") ?? null,
-      userAgent: c.req.header("user-agent") ?? null,
-      referer: c.req.header("referer") ?? null,
-    };
+    const userAgent = c.req.header("user-agent") ?? null;
+    const isAutomated =
+      c.req.method === "HEAD" ||
+      c.req.header("sec-purpose")?.toLowerCase().includes("prefetch") ||
+      isBot(userAgent);
 
-    c.executionCtx.waitUntil(
-      trackClickIfAllowed(deps, code, cached.user_id, meta, hooks),
-    );
+    if (!isAutomated) {
+      const meta = {
+        country: c.req.header("cf-ipcountry") ?? null,
+        city: c.req.header("cf-ipcity") ?? null,
+        userAgent,
+        referer: c.req.header("referer") ?? null,
+      };
+
+      c.executionCtx.waitUntil(
+        trackClickIfAllowed(deps, code, cached.user_id, meta, hooks),
+      );
+    }
 
     return c.redirect(cached.long_url, 302);
   });

@@ -6,6 +6,7 @@ export {
 export type { CoreDeps, Deps } from "./deps.js";
 export * from "./errors/index.js";
 export type { CoreHooks } from "./hooks.js";
+export { isBot } from "./lib/bot.js";
 export { generateShortCode } from "./lib/codegen.js";
 export { parseDeviceType } from "./lib/device.js";
 export {

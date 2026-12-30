@@ -62,6 +62,8 @@ All hooks are optional and receive `deps` (`supabase`, `kv`, `shortUrlBase`).
 | `shouldTrackClick({ deps, userId })` | tracks every click | Return `false` to skip recording a click. |
 | `analyticsRetentionDays({ deps, userId })` | `-1` (unlimited) | Number of days of analytics a user can see. |
 
+Bots, link previews, prefetches and `HEAD` requests are redirected but not counted, and `shouldTrackClick` is not called for them.
+
 ## Migrations
 
 `migrations/0001_core.sql` creates `urls`, `click_totals`, `url_scans`, their indexes, the `handle_new_url` trigger and the `increment_clicks` function. Row level security is enabled on all three tables without policies, so only the `service_role` key reaches them, and `increment_clicks` is executable by `service_role` only.
