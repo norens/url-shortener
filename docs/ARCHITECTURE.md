@@ -75,19 +75,22 @@ The frontend uses **Next.js App Router** with client-side data fetching via SWR.
 ```
 apps/web/src/
 ├── app/                  App Router pages
-│   ├── page.tsx          Landing page (composition of section components)
+│   ├── page.tsx          Landing page: one field, works without an account
 │   ├── (auth)/           Login, signup (use shared AuthForm + useAuth)
-│   └── (dashboard)/      Links list, link detail, settings (use useApiSWR)
+│   ├── (dashboard)/      Links list, link detail, settings (use useApiSWR)
+│   └── p/[code]/         Public preview, opened by adding + to a short link
 ├── components/
-│   ├── landing/          HeroSection, FeaturesSection, PricingSection, Footer
+│   ├── Page.tsx          Header and the 640 px column every page uses
+│   ├── ui.tsx            Button, TextField, StatusLine, LoadError
 │   ├── auth/             AuthForm (shared login/signup form)
-│   ├── analytics/        ClicksChart, CountryList, DeviceBreakdown, etc.
-│   └── ...               CreateLinkDialog, EditLinkForm, Header, Sidebar
+│   ├── analytics/        ClicksChart, Breakdown
+│   └── ...               ShortenForm, LinkRow, EditLinkForm
 ├── hooks/
 │   ├── useCopyToClipboard.ts   Clipboard API with timeout reset
 │   ├── useApiSWR.ts            SWR wrapper with auth headers via apiFetch
 │   └── useAuth.ts              Supabase auth state, login/logout/signup
 └── lib/
+    ├── links.ts           Pure helpers: link parsing, state, display
     ├── api.ts             apiFetch: base URL + Bearer token + error handling
     └── supabase/          Supabase browser client initialization
 ```

@@ -1,3 +1,6 @@
+export const MAX_NAME_LENGTH = 50;
+export const LINK_CODE = /^[\w-]+$/;
+
 const HTTP_URL = /^https?:\/\//i;
 const DOMAIN_WITH_PATH = /^[^\s/@:]+\.\p{L}[\p{L}\d-]+(:\d+)?\/\S*$/iu;
 

@@ -1,8 +1,7 @@
-import { ALIAS_REGEX } from "@qurl/shared";
 import type { Metadata } from "next";
 import { Page } from "@/components/Page";
 import { BUTTON_VARIANTS } from "@/components/ui";
-import { httpHref, withoutScheme } from "@/lib/links";
+import { httpHref, LINK_CODE, withoutScheme } from "@/lib/links";
 
 export const metadata: Metadata = {
   title: "Where this link goes | Qurl",
@@ -15,7 +14,7 @@ const MISSING = { problem: "This link does not exist." };
 const UNKNOWN = { problem: "Could not check this link. Try again." };
 
 async function loadPreview(code: string): Promise<Preview> {
-  if (!ALIAS_REGEX.test(code)) return MISSING;
+  if (!LINK_CODE.test(code)) return MISSING;
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
 
   try {

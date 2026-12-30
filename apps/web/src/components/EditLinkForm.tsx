@@ -1,10 +1,10 @@
 "use client";
 
-import { type LinkWithClicks, MAX_ALIAS_LENGTH } from "@qurl/shared";
+import type { LinkWithClicks } from "@qurl/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button, StatusLine, TextField } from "@/components/ui";
 import { apiDelete, apiPatch } from "@/lib/api";
-import { parseLongUrl } from "@/lib/links";
+import { MAX_NAME_LENGTH, parseLongUrl } from "@/lib/links";
 
 type EditLinkFormProps = {
   link: LinkWithClicks;
@@ -61,7 +61,7 @@ export function EditLinkForm({ link, onSaved, onCancel }: EditLinkFormProps) {
         label="Name"
         hint="If you change the name, the old short link stops working."
         required
-        maxLength={MAX_ALIAS_LENGTH}
+        maxLength={MAX_NAME_LENGTH}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
