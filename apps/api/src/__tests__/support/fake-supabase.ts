@@ -86,12 +86,17 @@ class Builder implements PromiseLike<unknown> {
   }
 
   or(expr: string) {
-    const terms = expr.split(",").map((t) => {
-      const [col, , pattern] = t.split(".");
-      return { col, needle: pattern.replaceAll("%", "").toLowerCase() };
-    });
+    const term = /(\w+)\.ilike\."((?:\\.|[^"\\])*)"(?:,|$)/gy;
+    const terms = [...expr.matchAll(term)];
+    if (terms.map((t) => t[0]).join("") !== expr)
+      throw new Error(`Unparsable or() filter: ${expr}`);
+    const unquote = (v: string) => v.replace(/\\(.)/g, "$1");
+    const needles = terms.map(([, col, value]) => ({
+      col,
+      needle: unquote(unquote(value).slice(1, -1)).toLowerCase(),
+    }));
     this.filters.push((r) =>
-      terms.some((t) =>
+      needles.some((t) =>
         String(r[t.col] ?? "")
           .toLowerCase()
           .includes(t.needle),

@@ -3,6 +3,7 @@ import type { CoreDeps } from "../deps.js";
 import type { CoreHooks } from "../hooks.js";
 import { trackClickIfAllowed } from "../services/click.service.js";
 import { resolveLink } from "../services/link.service.js";
+import { RESERVED_CODES } from "../types/index.js";
 
 export function redirectRoutes(
   depsFor: (env: unknown) => CoreDeps,
@@ -13,7 +14,7 @@ export function redirectRoutes(
   redirect.get("/:code", async (c) => {
     const code = c.req.param("code");
 
-    if (code.startsWith("api") || code === "health") {
+    if (RESERVED_CODES.includes(code)) {
       return c.notFound();
     }
 

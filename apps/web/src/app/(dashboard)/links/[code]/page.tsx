@@ -33,15 +33,13 @@ export default function LinkDetailPage({
     mutate: mutateAnalytics,
   } = useApiSWR<AnalyticsResponse>(`/api/analytics/${code}?period=${period}`);
 
-  const { data: linksData, mutate: mutateLinks } = useApiSWR<{
-    data: LinkWithClicks[];
-  }>(`/api/links?search=${code}&per_page=1`);
-
-  const link = linksData?.data?.[0];
+  const { data: link, mutate: mutateLink } = useApiSWR<LinkWithClicks>(
+    `/api/links/${code}`,
+  );
 
   function handleUpdated() {
     mutateAnalytics();
-    mutateLinks();
+    mutateLink();
   }
 
   if (analyticsLoading) {

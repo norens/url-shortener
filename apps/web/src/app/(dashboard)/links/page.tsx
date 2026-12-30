@@ -3,7 +3,7 @@
 import type { LinkWithClicks, PaginatedResponse } from "@qurl/shared";
 import { BarChart3, Check, Copy } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CreateLinkDialog } from "@/components/CreateLinkDialog";
 import { useApiSWR } from "@/hooks/useApiSWR";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
@@ -14,11 +14,20 @@ const SHORT_URL_BASE =
 export default function LinksPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const { copied, copy } = useCopyToClipboard();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const { data, mutate, isLoading } = useApiSWR<
     PaginatedResponse<LinkWithClicks>
-  >(`/api/links?page=${page}&per_page=20&search=${search}`);
+  >(`/api/links?page=${page}&per_page=20&search=${encodeURIComponent(query)}`);
 
   return (
     <div className="space-y-6">
@@ -34,10 +43,7 @@ export default function LinksPage() {
           type="text"
           placeholder="Search links..."
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setSearch(e.target.value)}
           className="w-full max-w-sm rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         />
       </div>

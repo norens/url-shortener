@@ -5,6 +5,7 @@ export const BASE62_ALPHABET =
 
 export const SHORT_CODE_LENGTH = 7;
 export const MAX_ALIAS_LENGTH = 7;
+export const RESERVED_CODES = ["api", "health"];
 export const ALIAS_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 export const CACHE_TTL_SECONDS = 86400;

@@ -96,6 +96,7 @@ make clean           # Clean build artifacts and node_modules
 | `POST` | `/api/shorten/anonymous` | - | Create anonymous link (7-day expiry) |
 | `GET` | `/api/resolve/:code` | - | Resolve without redirect |
 | `GET` | `/api/links` | JWT | List user's links |
+| `GET` | `/api/links/:code` | JWT | Get one link |
 | `PATCH` | `/api/links/:code` | JWT | Update link |
 | `DELETE` | `/api/links/:code` | JWT | Deactivate link |
 | `GET` | `/api/analytics/:code` | JWT | Link analytics |

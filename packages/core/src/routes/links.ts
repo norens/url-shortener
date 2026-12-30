@@ -6,6 +6,7 @@ import { shortenSchema, updateLinkSchema } from "../lib/validation.js";
 import {
   createLink,
   deleteLink,
+  getLink,
   listLinks,
   resolveLink,
   updateLink,
@@ -64,6 +65,10 @@ export function linksRoutes(
 
     return c.json(result);
   });
+
+  links.get("/api/links/:code", async (c) =>
+    c.json(await getLink(depsFor(c.env), c.get("userId"), c.req.param("code"))),
+  );
 
   links.patch(
     "/api/links/:code",

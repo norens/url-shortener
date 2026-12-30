@@ -8,6 +8,14 @@ const ALLOWED_SORT_COLUMNS = [
   "title",
 ] as const;
 
+const LINK_COLUMNS =
+  "id, short_code, long_url, title, is_active, expires_at, created_at, updated_at, click_totals(total_clicks)";
+
+function ilikeContains(column: string, text: string) {
+  const pattern = `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+  return `${column}.ilike."${pattern.replace(/[\\"]/g, "\\$&")}"`;
+}
+
 export async function findForRedirect(supabase: SupabaseClient, code: string) {
   return supabase
     .from("urls")
@@ -23,6 +31,14 @@ export async function findWithOwnership(
   return supabase
     .from("urls")
     .select("user_id, created_at")
+    .eq("short_code", code)
+    .single();
+}
+
+export async function findWithClicks(supabase: SupabaseClient, code: string) {
+  return supabase
+    .from("urls")
+    .select(`user_id, ${LINK_COLUMNS}` as const)
     .eq("short_code", code)
     .single();
 }
@@ -98,15 +114,14 @@ export async function listPaginated(
 
   let query = supabase
     .from("urls")
-    .select(
-      "id, short_code, long_url, title, is_active, expires_at, created_at, updated_at, click_totals(total_clicks)",
-      { count: "exact" },
-    )
+    .select(LINK_COLUMNS, { count: "exact" })
     .eq("user_id", userId);
 
   if (opts.search) {
     query = query.or(
-      `long_url.ilike.%${opts.search}%,title.ilike.%${opts.search}%,short_code.ilike.%${opts.search}%`,
+      ["long_url", "title", "short_code"]
+        .map((column) => ilikeContains(column, opts.search))
+        .join(","),
     );
   }
 
