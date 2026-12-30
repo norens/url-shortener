@@ -14,6 +14,7 @@ export type CoreConfig<E> = {
   shortUrlBase: (env: E) => string;
   deps: (env: E) => Deps;
   hooks?: CoreHooks;
+  previewUrl?: (env: E, code: string) => string;
 };
 
 export type CoreVariables = { userId: string };
@@ -27,11 +28,15 @@ export function createCore<E>(config: CoreConfig<E>) {
 
   const depsForBindings = depsFor as (env: unknown) => CoreDeps;
 
+  const previewUrlForBindings = config.previewUrl as
+    | ((env: unknown, code: string) => string)
+    | undefined;
+
   return {
     routes: {
       links: linksRoutes(depsForBindings, hooks),
       analytics: analyticsRoutes(depsForBindings, hooks),
-      redirect: redirectRoutes(depsForBindings, hooks),
+      redirect: redirectRoutes(depsForBindings, hooks, previewUrlForBindings),
     },
     depsFor,
     services: {

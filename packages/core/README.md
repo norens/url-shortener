@@ -36,6 +36,7 @@ export const core = createCore<Env>({
     kv: env.URL_CACHE,
   }),
   hooks,
+  previewUrl: (_env, code) => `https://sho.rt/preview/${code}`,
 });
 
 const app = new Hono<{ Bindings: Env }>();
@@ -49,6 +50,8 @@ export default app;
 ```
 
 The links and analytics routes expect your auth middleware to set `userId` on the Hono context (see `CoreVariables`). Mount the redirect routes last, because they catch every path. The codes `api` and `health` are reserved: they never redirect and cannot be aliases.
+
+`previewUrl` is optional. When set, a short link followed by `+` (`/abc+`) redirects to the address it returns, so your app can show where the link goes. Core does not look up the code or count a click, so that page has to handle unknown codes. Without `previewUrl`, such addresses answer 404.
 
 `routes.links` also serves the public `GET /api/resolve/:code`, so keep it outside your auth middleware or skip auth for that path.
 

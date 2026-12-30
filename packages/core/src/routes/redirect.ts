@@ -4,11 +4,12 @@ import type { CoreHooks } from "../hooks.js";
 import { isBot } from "../lib/bot.js";
 import { trackClickIfAllowed } from "../services/click.service.js";
 import { resolveLink } from "../services/link.service.js";
-import { RESERVED_CODES } from "../types/index.js";
+import { ALIAS_REGEX, RESERVED_CODES } from "../types/index.js";
 
 export function redirectRoutes(
   depsFor: (env: unknown) => CoreDeps,
   hooks: CoreHooks,
+  previewUrl?: (env: unknown, code: string) => string,
 ) {
   const redirect = new Hono();
 
@@ -17,6 +18,18 @@ export function redirectRoutes(
 
     if (RESERVED_CODES.includes(code)) {
       return c.notFound();
+    }
+
+    if (code.endsWith("+")) {
+      const target = code.slice(0, -1);
+      if (
+        !previewUrl ||
+        !ALIAS_REGEX.test(target) ||
+        RESERVED_CODES.includes(target)
+      ) {
+        return c.notFound();
+      }
+      return c.redirect(previewUrl(c.env, target), 302);
     }
 
     const deps = depsFor(c.env);
