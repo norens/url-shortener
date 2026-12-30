@@ -1,21 +1,17 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import { core } from "./core";
 import { authMiddleware } from "./middleware/auth";
-import { errorHandler } from "./middleware/error-handler";
-import analytics from "./routes/analytics";
-import links from "./routes/links";
 import me from "./routes/me";
-import redirect from "./routes/redirect";
-import resolve from "./routes/resolve";
-import shorten, { anonymousShorten } from "./routes/shorten";
+import { anonymousShorten } from "./routes/shorten";
 import type { Env } from "./types";
 
 export type { Env } from "./types";
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.onError(errorHandler);
+app.onError(core.errorHandler);
 
 // Global middleware
 app.use("*", secureHeaders());
@@ -43,13 +39,11 @@ app.use("/api/me", authMiddleware);
 app.route("/", anonymousShorten);
 
 // Authenticated routes
-app.route("/", shorten);
-app.route("/", resolve);
-app.route("/", links);
-app.route("/", analytics);
+app.route("/", core.routes.links);
+app.route("/", core.routes.analytics);
 app.route("/", me);
 
 // Redirect catch-all (must be last)
-app.route("/", redirect);
+app.route("/", core.routes.redirect);
 
 export default app;

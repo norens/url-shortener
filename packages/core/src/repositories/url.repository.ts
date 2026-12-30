@@ -1,6 +1,4 @@
-import type { createSupabaseClient } from "../lib/supabase";
-
-type SupabaseClient = ReturnType<typeof createSupabaseClient>;
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const ALLOWED_SORT_COLUMNS = [
   "created_at",

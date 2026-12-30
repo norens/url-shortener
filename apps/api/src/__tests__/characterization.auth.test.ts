@@ -1,0 +1,327 @@
+import {
+  createExecutionContext,
+  env,
+  waitOnExecutionContext,
+} from "cloudflare:test";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createFakeSupabase,
+  emptyDb,
+  type FakeDb,
+  type UrlRow,
+} from "./support/fake-supabase";
+
+const state = vi.hoisted(() => ({ client: null as unknown }));
+
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => state.client,
+}));
+
+import worker from "../index";
+
+const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
+const TOKENS = { "valid-token": "u1", "pro-token": "u2", "full-token": "u3" };
+
+let db: FakeDb;
+
+function url(code: string, userId: string, over: Partial<UrlRow> = {}): UrlRow {
+  return {
+    id: `id-${code}`,
+    user_id: userId,
+    short_code: code,
+    long_url: "https://example.com/a",
+    title: null,
+    is_active: true,
+    expires_at: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    ...over,
+  };
+}
+
+function seed(row: UrlRow) {
+  db.urls.push(row);
+  db.click_totals.push({ short_code: row.short_code, total_clicks: 0 });
+}
+
+async function call(path: string, init?: RequestInit) {
+  const ctx = createExecutionContext();
+  const res = await worker.fetch(
+    new IncomingRequest(`http://localhost${path}`, init),
+    env,
+    ctx,
+  );
+  await waitOnExecutionContext(ctx);
+  return res;
+}
+
+function authed(
+  path: string,
+  token: string | null,
+  method = "GET",
+  body?: unknown,
+) {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  return call(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+const shorten = (token: string | null, body: unknown) =>
+  authed("/api/shorten", token, "POST", body);
+
+describe("authenticated API characterization", () => {
+  beforeEach(async () => {
+    for (const prefix of ["url:", "rl:", "clicks_check:"]) {
+      const keys = await env.URL_CACHE.list({ prefix });
+      for (const key of keys.keys) await env.URL_CACHE.delete(key.name);
+    }
+    db = emptyDb();
+    db.profiles.push(
+      { id: "u1", plan: "free", links_limit: 20 },
+      { id: "u2", plan: "pro", links_limit: 1000 },
+      { id: "u3", plan: "free", links_limit: 2 },
+    );
+    state.client = createFakeSupabase(db, TOKENS);
+  });
+
+  it("POST /api/shorten without Authorization returns 401", async () => {
+    const res = await shorten(null, { long_url: "https://example.com" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: "Missing or invalid authorization header",
+    });
+  });
+
+  it("POST /api/shorten with an unknown token returns 401", async () => {
+    const res = await shorten("bad-token", { long_url: "https://example.com" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Invalid or expired token" });
+  });
+
+  it("POST /api/shorten returns 201 with exactly the public fields", async () => {
+    const res = await shorten("valid-token", {
+      long_url: "https://example.com/x",
+      title: "T",
+    });
+    expect(res.status).toBe(201);
+    const body = await res.json<Record<string, string>>();
+    expect(Object.keys(body).sort()).toEqual([
+      "created_at",
+      "long_url",
+      "short_code",
+      "short_url",
+      "title",
+    ]);
+    expect(body.long_url).toBe("https://example.com/x");
+    expect(body.title).toBe("T");
+    expect(db.urls.at(-1)?.user_id).toBe("u1");
+  });
+
+  it("alias becomes the short code and a duplicate returns 409", async () => {
+    const first = await shorten("valid-token", {
+      long_url: "https://example.com",
+      alias: "my-link",
+    });
+    expect(first.status).toBe(201);
+    expect((await first.json<{ short_code: string }>()).short_code).toBe(
+      "my-link",
+    );
+    const second = await shorten("valid-token", {
+      long_url: "https://example.com",
+      alias: "my-link",
+    });
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({
+      error: "This alias is already taken",
+    });
+  });
+
+  it("returns 429 when the user is at links_limit", async () => {
+    seed(url("full001", "u3"));
+    seed(url("full002", "u3"));
+    const res = await shorten("full-token", {
+      long_url: "https://example.com",
+    });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({
+      error: "Link limit reached. Upgrade your plan for more links.",
+    });
+  });
+
+  it("rate limits the 21st create within the hour", async () => {
+    for (let i = 0; i < 20; i++) {
+      expect(
+        (await shorten("pro-token", { long_url: "https://example.com" }))
+          .status,
+      ).toBe(201);
+    }
+    const res = await shorten("pro-token", { long_url: "https://example.com" });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({
+      error: "Rate limit exceeded. Try again in an hour.",
+    });
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
+  it("POST /api/shorten with an invalid long_url returns 400", async () => {
+    const res = await shorten("valid-token", { long_url: "nope" });
+    expect(res.status).toBe(400);
+  });
+
+  it("GET /api/links returns the paginated shape for the caller only", async () => {
+    seed(url("mine001", "u1"));
+    seed(url("mine002", "u1"));
+    seed(url("other01", "u2"));
+    const res = await authed("/api/links", "valid-token");
+    expect(res.status).toBe(200);
+    const body = await res.json<{
+      data: Record<string, unknown>[];
+      total: number;
+      page: number;
+      per_page: number;
+      total_pages: number;
+    }>();
+    expect(Object.keys(body).sort()).toEqual([
+      "data",
+      "page",
+      "per_page",
+      "total",
+      "total_pages",
+    ]);
+    expect(body.per_page).toBe(20);
+    expect(body.page).toBe(1);
+    expect(body.total).toBe(2);
+    expect(body.data.map((d) => d.short_code).sort()).toEqual([
+      "mine001",
+      "mine002",
+    ]);
+    expect(Object.keys(body.data[0]).sort()).toEqual([
+      "created_at",
+      "expires_at",
+      "id",
+      "is_active",
+      "long_url",
+      "short_code",
+      "short_url",
+      "title",
+      "total_clicks",
+      "updated_at",
+    ]);
+    expect(typeof body.data[0].total_clicks).toBe("number");
+  });
+
+  it("PATCH own link returns the update and evicts the cache entry", async () => {
+    seed(url("upd1234", "u1"));
+    await env.URL_CACHE.put("url:upd1234", "{}");
+    const res = await authed("/api/links/upd1234", "valid-token", "PATCH", {
+      long_url: "https://example.com/new",
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json<{ long_url: string }>()).long_url).toBe(
+      "https://example.com/new",
+    );
+    expect(await env.URL_CACHE.get("url:upd1234")).toBeNull();
+  });
+
+  it("PATCH rejects foreign, unknown and invalid", async () => {
+    seed(url("foreign1", "u2"));
+    const foreign = await authed(
+      "/api/links/foreign1",
+      "valid-token",
+      "PATCH",
+      {
+        title: "x",
+      },
+    );
+    expect(foreign.status).toBe(403);
+    expect(await foreign.json()).toEqual({ error: "Forbidden" });
+
+    const missing = await authed("/api/links/nope123", "valid-token", "PATCH", {
+      title: "x",
+    });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "Link not found" });
+
+    seed(url("own1234", "u1"));
+    const invalid = await authed("/api/links/own1234", "valid-token", "PATCH", {
+      long_url: "nope",
+    });
+    expect(invalid.status).toBe(400);
+  });
+
+  it("DELETE own link deactivates it, evicts the cache and redirect returns 410", async () => {
+    seed(url("del1234", "u1"));
+    await env.URL_CACHE.put("url:del1234", "{}");
+    const res = await authed("/api/links/del1234", "valid-token", "DELETE");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ success: true });
+    expect(await env.URL_CACHE.get("url:del1234")).toBeNull();
+    expect((await call("/del1234")).status).toBe(410);
+  });
+
+  it("analytics as free clamps 365d to 30d with 30 daily buckets", async () => {
+    const created = new Date(Date.now() - 60 * 86400000).toISOString();
+    seed(url("ana1234", "u1", { created_at: created }));
+    const res = await authed(
+      "/api/analytics/ana1234?period=365d",
+      "valid-token",
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json<{
+      period: string;
+      daily_clicks: unknown[];
+      devices: Record<string, number>;
+    }>();
+    expect(body.period).toBe("30d");
+    expect(body.daily_clicks).toHaveLength(30);
+    expect(Object.keys(body).sort()).toEqual([
+      "clicks_today",
+      "daily_clicks",
+      "devices",
+      "period",
+      "period_clicks",
+      "recent_scans",
+      "short_code",
+      "top_cities",
+      "top_countries",
+      "total_clicks",
+    ]);
+    expect(Object.keys(body.devices).sort()).toEqual([
+      "desktop",
+      "mobile",
+      "tablet",
+      "unknown",
+    ]);
+  });
+
+  it("analytics period handling for pro and ownership", async () => {
+    const created = new Date(Date.now() - 60 * 86400000).toISOString();
+    seed(url("pro1234", "u2", { created_at: created }));
+    const pro = await authed("/api/analytics/pro1234?period=365d", "pro-token");
+    expect((await pro.json<{ period: string }>()).period).toBe("365d");
+    const bogus = await authed(
+      "/api/analytics/pro1234?period=bogus",
+      "pro-token",
+    );
+    expect((await bogus.json<{ period: string }>()).period).toBe("7d");
+    const foreign = await authed("/api/analytics/pro1234", "valid-token");
+    expect(foreign.status).toBe(403);
+  });
+
+  it("GET /api/me returns plan, count and limit", async () => {
+    seed(url("me00001", "u1"));
+    seed(url("me00002", "u1"));
+    const res = await authed("/api/me", "valid-token");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      plan: "free",
+      links_count: 2,
+      links_limit: 20,
+    });
+  });
+});

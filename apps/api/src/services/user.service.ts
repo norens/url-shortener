@@ -1,11 +1,10 @@
+import { type Deps, urlRepository } from "@nazarf/qurl-core";
 import * as profileRepo from "../repositories/profile.repository";
-import * as urlRepo from "../repositories/url.repository";
-import type { Deps } from "../types";
 
 export async function getProfile(deps: Deps, userId: string) {
   const [{ data: profile }, { count }] = await Promise.all([
     profileRepo.findPlanAndLimit(deps.supabase, userId),
-    urlRepo.countByUser(deps.supabase, userId),
+    urlRepository.countByUser(deps.supabase, userId),
   ]);
 
   return {

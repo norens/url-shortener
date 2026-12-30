@@ -35,7 +35,7 @@ vi.mock("../lib/supabase", () => ({
 }));
 
 // Mock codegen to return predictable codes
-vi.mock("../lib/codegen", () => ({
+vi.mock("../../../../packages/core/src/lib/codegen.js", () => ({
   generateShortCode: () => "abc1234",
 }));
 

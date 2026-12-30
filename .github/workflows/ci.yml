@@ -35,3 +35,74 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key-for-ci-build
+
+  core-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pack
+        run: pnpm --filter @nazarf/qurl-core pack --pack-destination "$RUNNER_TEMP"
+
+      - name: publint
+        run: npx publint@0.3.25 "$RUNNER_TEMP"/nazarf-qurl-core-*.tgz
+
+      - name: Types
+        run: npx @arethetypeswrong/cli@0.18.6 "$RUNNER_TEMP"/nazarf-qurl-core-*.tgz --profile esm-only
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qurl production schema plus core migrations
+        run: |
+          shopt -s nullglob
+          createdb qurl
+          run() { psql -v ON_ERROR_STOP=1 --single-transaction -d qurl -f "$1"; }
+          run packages/core/test/sql/roles-stub.sql
+          run packages/core/test/sql/supabase-auth-stub.sql
+          if [ -f apps/api/supabase/schema/prod-reference.sql ]; then
+            run apps/api/supabase/schema/prod-reference.sql
+          else
+            for f in apps/api/supabase/migrations/0*.sql; do run "$f"; done
+          fi
+          for f in packages/core/migrations/0*.sql; do
+            case "$f" in */0001_*) continue ;; esac
+            run "$f"
+          done
+          for f in packages/core/test/sql/*.test.sql; do run "$f"; done
+
+      - name: Fresh database from core migrations
+        run: |
+          shopt -s nullglob
+          createdb fresh
+          run() { psql -v ON_ERROR_STOP=1 --single-transaction -d fresh -f "$1"; }
+          run packages/core/test/sql/roles-stub.sql
+          for f in packages/core/migrations/0*.sql; do run "$f"; done
+          for f in packages/core/test/sql/*.test.sql; do run "$f"; done

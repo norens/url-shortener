@@ -1,0 +1,229 @@
+import type { CoreDeps, Deps } from "../deps.js";
+import {
+  ConflictError,
+  ForbiddenError,
+  GoneError,
+  InternalError,
+  NotFoundError,
+} from "../errors/index.js";
+import type { CoreHooks } from "../hooks.js";
+import { generateShortCode } from "../lib/codegen.js";
+import * as cacheRepository from "../repositories/cache.repository.js";
+import * as urlRepository from "../repositories/url.repository.js";
+import { MAX_COLLISION_RETRIES } from "../types/index.js";
+
+// --- Input types ---
+
+export type CreateLinkInput = {
+  userId: string | null;
+  long_url: string;
+  alias?: string;
+  title?: string;
+  expires_at?: string;
+};
+
+// --- Private helpers ---
+
+async function generateUniqueCode(deps: Deps): Promise<string> {
+  for (let i = 0; i < MAX_COLLISION_RETRIES; i++) {
+    const candidate = generateShortCode();
+    const exists = await urlRepository.codeExists(deps.supabase, candidate);
+    if (!exists) return candidate;
+  }
+  throw new InternalError("Failed to generate unique code. Please try again.");
+}
+
+async function verifyOwnership(
+  deps: Deps,
+  userId: string,
+  code: string,
+): Promise<void> {
+  const { data } = await urlRepository.findWithOwnership(deps.supabase, code);
+  if (!data) throw new NotFoundError("Link not found");
+  if (data.user_id !== userId) throw new ForbiddenError();
+}
+
+type ClickTotalEmbed = { total_clicks: number };
+
+function embeddedTotal(x: ClickTotalEmbed | ClickTotalEmbed[] | null) {
+  return (Array.isArray(x) ? x[0]?.total_clicks : x?.total_clicks) ?? 0;
+}
+
+// --- Public service functions ---
+
+export async function createLink(
+  deps: CoreDeps,
+  input: CreateLinkInput,
+  hooks: CoreHooks,
+) {
+  const { userId, long_url, alias, title, expires_at } = input;
+
+  await hooks.beforeCreate?.({ deps, userId, input });
+
+  // Generate or validate short code
+  let shortCode: string;
+
+  if (alias) {
+    const exists = await urlRepository.codeExists(deps.supabase, alias);
+    if (exists) {
+      throw new ConflictError("This alias is already taken");
+    }
+    shortCode = alias;
+  } else {
+    shortCode = await generateUniqueCode(deps);
+  }
+
+  // Insert URL
+  const { data: url, error } = await urlRepository.insert(deps.supabase, {
+    user_id: userId,
+    short_code: shortCode,
+    long_url,
+    title: title ?? null,
+    expires_at: expires_at ?? null,
+  });
+
+  if (error || !url) {
+    throw new InternalError("Failed to create short link");
+  }
+
+  // Cache the new URL (caller handles waitUntil)
+  const cachePromise = cacheRepository.setCachedUrl(
+    deps.kv,
+    shortCode,
+    {
+      long_url,
+      expires_at: expires_at ?? null,
+      is_active: true,
+      user_id: userId,
+    },
+    expires_at ?? null,
+  );
+
+  return {
+    short_code: shortCode,
+    short_url: `${deps.shortUrlBase}/${shortCode}`,
+    long_url,
+    title: url.title,
+    created_at: url.created_at,
+    cachePromise,
+  };
+}
+
+export async function resolveLink(deps: Deps, code: string) {
+  // 1. Try cache first
+  let cached = await cacheRepository.getCachedUrl(deps.kv, code);
+  let cachePromise: Promise<void> | undefined;
+
+  // 2. Cache miss — query database
+  if (!cached) {
+    const { data, error } = await urlRepository.findForRedirect(
+      deps.supabase,
+      code,
+    );
+
+    if (error || !data) {
+      throw new NotFoundError("Not found");
+    }
+
+    cached = {
+      long_url: data.long_url,
+      expires_at: data.expires_at,
+      is_active: data.is_active,
+      user_id: data.user_id,
+    };
+
+    // Cache for next request
+    cachePromise = cacheRepository.setCachedUrl(
+      deps.kv,
+      code,
+      cached,
+      data.expires_at,
+    );
+  }
+
+  // 3. Check if link is active and not expired
+  if (!cached.is_active) {
+    throw new GoneError("Link has been deactivated");
+  }
+
+  if (cached.expires_at && new Date(cached.expires_at) < new Date()) {
+    throw new GoneError("Link has expired");
+  }
+
+  return { cached, cachePromise };
+}
+
+export async function updateLink(
+  deps: Deps,
+  userId: string,
+  code: string,
+  updates: Record<string, unknown>,
+) {
+  await verifyOwnership(deps, userId, code);
+
+  const { data, error } = await urlRepository.update(
+    deps.supabase,
+    code,
+    updates,
+  );
+
+  if (error || !data) {
+    throw new InternalError("Failed to update link");
+  }
+
+  const cachePromise = cacheRepository.deleteCachedUrl(deps.kv, code);
+
+  return { data, cachePromise };
+}
+
+export async function deleteLink(deps: Deps, userId: string, code: string) {
+  await verifyOwnership(deps, userId, code);
+
+  const { error } = await urlRepository.deactivate(deps.supabase, code);
+
+  if (error) {
+    throw new InternalError("Failed to deactivate link");
+  }
+
+  const cachePromise = cacheRepository.deleteCachedUrl(deps.kv, code);
+
+  return { cachePromise };
+}
+
+export async function listLinks(
+  deps: CoreDeps,
+  userId: string,
+  opts: urlRepository.ListOptions,
+) {
+  const { data, error, count } = await urlRepository.listPaginated(
+    deps.supabase,
+    userId,
+    opts,
+  );
+
+  if (error) {
+    throw new InternalError("Failed to fetch links");
+  }
+
+  const total = count ?? 0;
+  const links = (data ?? []).map((item) => ({
+    id: item.id,
+    short_code: item.short_code,
+    short_url: `${deps.shortUrlBase}/${item.short_code}`,
+    long_url: item.long_url,
+    title: item.title,
+    is_active: item.is_active,
+    expires_at: item.expires_at,
+    created_at: item.created_at,
+    updated_at: item.updated_at,
+    total_clicks: embeddedTotal(item.click_totals),
+  }));
+
+  return {
+    data: links,
+    total,
+    page: opts.page,
+    per_page: opts.perPage,
+    total_pages: Math.ceil(total / opts.perPage),
+  };
+}

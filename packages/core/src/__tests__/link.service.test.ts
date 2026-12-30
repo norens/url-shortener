@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 // Mock the repositories
-vi.mock("../repositories/cache.repository", () => ({
+vi.mock("../repositories/cache.repository.js", () => ({
   getCachedUrl: vi.fn(),
   setCachedUrl: vi.fn().mockResolvedValue(undefined),
   deleteCachedUrl: vi.fn().mockResolvedValue(undefined),
-  checkRateLimit: vi.fn(),
 }));
 
-vi.mock("../repositories/url.repository", () => ({
+vi.mock("../repositories/url.repository.js", () => ({
   findForRedirect: vi.fn(),
   findWithOwnership: vi.fn(),
   codeExists: vi.fn(),
@@ -19,20 +18,15 @@ vi.mock("../repositories/url.repository", () => ({
   listPaginated: vi.fn(),
 }));
 
-vi.mock("../repositories/profile.repository", () => ({
-  findPlan: vi.fn(),
-  findPlanAndLimit: vi.fn(),
-}));
-
-vi.mock("../lib/codegen", () => ({
+vi.mock("../lib/codegen.js", () => ({
   generateShortCode: () => "abc1234",
 }));
 
-import { GoneError, NotFoundError } from "../errors";
-import * as cacheRepo from "../repositories/cache.repository";
-import * as urlRepo from "../repositories/url.repository";
-import { resolveLink } from "../services/link.service";
-import type { Deps } from "../types";
+import type { CoreDeps, Deps } from "../deps.js";
+import { GoneError, NotFoundError } from "../errors/index.js";
+import * as cacheRepo from "../repositories/cache.repository.js";
+import * as urlRepo from "../repositories/url.repository.js";
+import { listLinks, resolveLink } from "../services/link.service.js";
 
 const mockDeps = {
   supabase: {},
@@ -127,5 +121,42 @@ describe("resolveLink", () => {
 
     await expect(resolveLink(mockDeps, "expired")).rejects.toThrow(GoneError);
     await expect(resolveLink(mockDeps, "expired")).rejects.toThrow("expired");
+  });
+});
+
+describe("listLinks", () => {
+  it("listLinks reads total_clicks from an embedded object and from an embedded array", async () => {
+    const row = {
+      id: "id-1",
+      long_url: "https://example.com",
+      title: null,
+      is_active: true,
+      expires_at: null,
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    };
+    vi.mocked(urlRepo.listPaginated).mockResolvedValue({
+      data: [
+        { ...row, short_code: "obj1234", click_totals: { total_clicks: 7 } },
+        { ...row, short_code: "arr1234", click_totals: [{ total_clicks: 3 }] },
+        { ...row, short_code: "nul1234", click_totals: null },
+      ],
+      error: null,
+      count: 3,
+    } as never);
+
+    const res = await listLinks(
+      { ...mockDeps, shortUrlBase: "https://s.example" } as CoreDeps,
+      "u1",
+      {
+        page: 1,
+        perPage: 10,
+        search: "",
+        sort: "created_at",
+        ascending: false,
+      },
+    );
+
+    expect(res.data.map((l) => l.total_clicks)).toEqual([7, 3, 0]);
   });
 });

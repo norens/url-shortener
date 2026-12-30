@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { AppError, RateLimitError } from "../errors";
+import { AppError, RateLimitError } from "../errors/index.js";
 
 export function errorHandler(err: Error, c: Context) {
   if (err instanceof RateLimitError) {

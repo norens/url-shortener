@@ -8,5 +8,8 @@
   },
   "devDependencies": {
     "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "@nazarf/qurl-core": "workspace:*"
   }
 }

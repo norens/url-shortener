@@ -1,0 +1,42 @@
+import { Hono } from "hono";
+import type { CoreDeps } from "../deps.js";
+import type { CoreHooks } from "../hooks.js";
+import { trackClickIfAllowed } from "../services/click.service.js";
+import { resolveLink } from "../services/link.service.js";
+
+export function redirectRoutes(
+  depsFor: (env: unknown) => CoreDeps,
+  hooks: CoreHooks,
+) {
+  const redirect = new Hono();
+
+  redirect.get("/:code", async (c) => {
+    const code = c.req.param("code");
+
+    if (code.startsWith("api") || code === "health") {
+      return c.notFound();
+    }
+
+    const deps = depsFor(c.env);
+
+    const { cached, cachePromise } = await resolveLink(deps, code);
+    if (cachePromise) {
+      c.executionCtx.waitUntil(cachePromise);
+    }
+
+    const meta = {
+      country: c.req.header("cf-ipcountry") ?? null,
+      city: c.req.header("cf-ipcity") ?? null,
+      userAgent: c.req.header("user-agent") ?? null,
+      referer: c.req.header("referer") ?? null,
+    };
+
+    c.executionCtx.waitUntil(
+      trackClickIfAllowed(deps, code, cached.user_id, meta, hooks),
+    );
+
+    return c.redirect(cached.long_url, 302);
+  });
+
+  return redirect;
+}
