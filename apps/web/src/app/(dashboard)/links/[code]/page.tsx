@@ -1,160 +1,153 @@
 "use client";
 
 import type { AnalyticsResponse, LinkWithClicks } from "@qurl/shared";
-import { ArrowLeft, Check, Clock, Copy } from "lucide-react";
-import Link from "next/link";
-import { use, useState } from "react";
+import { useRouter } from "next/navigation";
+import { use, useRef, useState } from "react";
+import { Breakdown } from "@/components/analytics/Breakdown";
 import { ClicksChart } from "@/components/analytics/ClicksChart";
-import { CountryList } from "@/components/analytics/CountryList";
-import { DeviceBreakdown } from "@/components/analytics/DeviceBreakdown";
-import { PeriodSelector } from "@/components/analytics/PeriodSelector";
-import { RecentScans } from "@/components/analytics/RecentScans";
 import { EditLinkForm } from "@/components/EditLinkForm";
+import { Page } from "@/components/Page";
+import { Button, LoadError, StatusLine } from "@/components/ui";
 import { useApiSWR } from "@/hooks/useApiSWR";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import {
+  clicksLabel,
+  copyBlocked,
+  linkState,
+  STATE_LABELS,
+  withoutScheme,
+} from "@/lib/links";
 
-const SHORT_URL_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
+type LinkPageProps = { params: Promise<{ code: string }> };
 
-export default function LinkDetailPage({
-  params,
-}: {
-  params: Promise<{ code: string }>;
-}) {
+export default function LinkPage({ params }: LinkPageProps) {
   const { code } = use(params);
-  const { copied, copy } = useCopyToClipboard();
-  const [period, setPeriod] = useState("7d");
-
-  const shortUrl = `${SHORT_URL_BASE}/${code}`;
-
   const {
-    data: analytics,
-    isLoading: analyticsLoading,
-    mutate: mutateAnalytics,
-  } = useApiSWR<AnalyticsResponse>(`/api/analytics/${code}?period=${period}`);
+    data: link,
+    error,
+    mutate,
+  } = useApiSWR<LinkWithClicks>(`/api/links/${code}`);
 
-  const { data: link, mutate: mutateLink } = useApiSWR<LinkWithClicks>(
-    `/api/links/${code}`,
+  return (
+    <Page home="/links" action={{ href: "/links", label: "All links" }}>
+      {error?.message === "Link not found" ? (
+        <h1 className="text-xl font-medium">Link not found</h1>
+      ) : link ? (
+        <>
+          <LinkHeader link={link} onChanged={() => mutate()} />
+          <Clicks code={code} />
+        </>
+      ) : error ? (
+        <LoadError error={error} onRetry={() => mutate()} />
+      ) : (
+        <p className="text-mute">Loading</p>
+      )}
+    </Page>
   );
+}
 
-  function handleUpdated() {
-    mutateAnalytics();
-    mutateLink();
+type LinkHeaderProps = { link: LinkWithClicks; onChanged: () => void };
+
+function LinkHeader({ link, onChanged }: LinkHeaderProps) {
+  const [editing, setEditing] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  const { copied, copy } = useCopyToClipboard();
+  const state = linkState(link);
+
+  function close() {
+    setEditing(false);
+    editButton.current?.focus();
   }
 
-  if (analyticsLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="h-8 w-48 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
-        <div className="h-64 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
-        <div className="grid grid-cols-2 gap-6">
-          <div className="h-48 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
-          <div className="h-48 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
-        </div>
-      </div>
-    );
+  function onSaved(code: string) {
+    close();
+    if (code === link.short_code) onChanged();
+    else router.replace(`/links/${code}`);
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/links"
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-[1_1_260px]">
+          <h1
+            className={`text-[28px] leading-tight font-medium tracking-tight break-words ${state === "active" ? "text-link" : "text-mute"}`}
           >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 sm:text-2xl">
-            {link?.title ?? code}
+            {withoutScheme(link.short_url)}
           </h1>
-          <span
-            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-              link?.is_active
-                ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400"
-                : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-            }`}
+          <p className="mt-1 text-mute [overflow-wrap:anywhere]">
+            {withoutScheme(link.long_url)}
+          </p>
+          {state !== "active" && <p className="mt-1">{STATE_LABELS[state]}</p>}
+        </div>
+        <div className="flex gap-2">
+          <Button
+            ref={editButton}
+            variant="outline"
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
           >
-            {link?.is_active ? "Active" : "Inactive"}
-          </span>
-          {link?.expires_at && (
-            <span className="hidden items-center gap-1 rounded-full bg-yellow-100 dark:bg-yellow-950 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:text-yellow-400 sm:inline-flex">
-              <Clock className="h-3 w-3" />
-              Expires{" "}
-              {new Date(link.expires_at).toLocaleDateString("en", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <button
-              type="button"
-              onClick={() => copy(shortUrl)}
-              className="flex items-center gap-1 rounded-md bg-gray-100 dark:bg-gray-800 px-2.5 py-1 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
-            >
-              {copied === shortUrl ? (
-                <Check className="h-3.5 w-3.5 text-green-500" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span className="truncate">{shortUrl}</span>
-            </button>
-            {link && (
-              <p className="mt-1 truncate text-sm text-gray-500 dark:text-gray-400">
-                {link.long_url}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-6">
-            {analytics?.period_clicks != null && (
-              <div>
-                <p className="text-2xl font-bold text-indigo-600 dark:text-indigo-400 sm:text-3xl">
-                  {analytics.period_clicks.toLocaleString()}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
-                  period clicks
-                </p>
-              </div>
-            )}
-            <div>
-              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 sm:text-3xl">
-                {analytics?.total_clicks.toLocaleString() ?? 0}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
-                total clicks
-              </p>
-            </div>
-          </div>
+            Edit
+          </Button>
+          <Button
+            variant="compact"
+            onClick={async () => setBlocked(!(await copy(link.short_url)))}
+            className="min-w-22"
+          >
+            {copied ? "Copied" : "Copy"}
+          </Button>
         </div>
       </div>
-
-      <PeriodSelector value={period} onChange={setPeriod} />
-
-      {analytics && (
-        <ClicksChart data={analytics.daily_clicks} period={period} />
+      <StatusLine tone="danger">
+        {blocked && copyBlocked(link.short_url)}
+      </StatusLine>
+      {editing && (
+        <EditLinkForm link={link} onSaved={onSaved} onCancel={close} />
       )}
+    </>
+  );
+}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {analytics && <CountryList data={analytics.top_countries} />}
-        {analytics && <DeviceBreakdown devices={analytics.devices} />}
+function Clicks({ code }: { code: string }) {
+  const [period, setPeriod] = useState("7d");
+  const { data, error, mutate } = useApiSWR<AnalyticsResponse>(
+    `/api/analytics/${code}?period=${period}`,
+    { keepPreviousData: true },
+  );
+
+  return (
+    <>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h2 className="text-xl font-medium">
+          {data && !error ? clicksLabel(data.period_clicks) : "Clicks"}
+        </h2>
+        <select
+          aria-label="Period"
+          value={period}
+          onChange={(event) => setPeriod(event.target.value)}
+          className="h-11 bg-bg"
+        >
+          <option value="24h">Last 24 hours</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+        </select>
       </div>
-
-      {analytics && <RecentScans scans={analytics.recent_scans} />}
-
-      {link && (
-        <EditLinkForm
-          shortCode={code}
-          initialUrl={link.long_url}
-          initialTitle={link.title}
-          isActive={link.is_active}
-          onUpdated={handleUpdated}
-        />
+      {error ? (
+        <LoadError error={error} onRetry={() => mutate()} />
+      ) : !data ? (
+        <p className="mt-4 text-mute">Loading</p>
+      ) : data.period_clicks === 0 ? (
+        <p className="mt-4 text-mute">No clicks in this period.</p>
+      ) : (
+        <>
+          <ClicksChart
+            data={data.daily_clicks}
+            hourly={data.period === "24h"}
+          />
+          <Breakdown analytics={data} />
+        </>
       )}
-    </div>
+    </>
   );
 }

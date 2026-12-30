@@ -1,24 +1,25 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
-const geist = Geist({
-  variable: "--font-geist",
+const schibsted = Schibsted_Grotesk({
+  variable: "--font-schibsted",
+  weight: ["400", "500"],
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://qurl.nazarf.dev"),
-  title: "Qurl — URL Shortener",
+  title: "Qurl: make a long link short",
   description:
-    "Shorten links and track clicks with powerful analytics. Free URL shortener with real-time statistics.",
+    "Free, open-source link shortener. Works without an account; sign up to keep links and count clicks.",
   icons: {
     icon: { url: "/favicon.svg", type: "image/svg+xml" },
   },
   openGraph: {
     title: "Qurl",
-    description: "Open-source URL shortener with analytics",
+    description: "Free, open-source link shortener",
     url: "https://qurl.nazarf.dev",
     siteName: "Qurl",
     type: "website",
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Qurl",
-    description: "Open-source URL shortener with analytics",
+    description: "Free, open-source link shortener",
   },
 };
 
@@ -38,10 +39,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geist.variable} h-full antialiased`}
+      className={`${schibsted.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full font-sans bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+      <body className="flex min-h-full flex-col bg-bg font-sans text-base text-ink">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

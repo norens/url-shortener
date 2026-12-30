@@ -1,44 +1,26 @@
-"use client";
-
-import Link from "next/link";
-import { FeaturesSection } from "@/components/landing/FeaturesSection";
-import { Footer } from "@/components/landing/Footer";
-import { HeroSection } from "@/components/landing/HeroSection";
-import { PricingSection } from "@/components/landing/PricingSection";
-import { QUrlLogo } from "@/components/QUrlLogo";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { Page } from "@/components/Page";
+import { ShortenForm } from "@/components/ShortenForm";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white dark:bg-gray-950">
-      {/* Nav */}
-      <nav className="border-b border-gray-100 dark:border-gray-800">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <Link href="/">
-            <QUrlLogo size="md" />
-          </Link>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <Link
-              href="/login"
-              className="text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/signup"
-              className="rounded-lg bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-4 py-2 text-sm font-medium text-white hover:opacity-90"
-            >
-              Get Started
-            </Link>
-          </div>
+    <>
+      <Page action={{ href: "/login", label: "Sign in" }}>
+        <div className="pt-12 sm:pt-24">
+          <h1 className="text-4xl leading-tight font-medium tracking-tight">
+            Make a long link short
+          </h1>
+          <ShortenForm />
         </div>
-      </nav>
-
-      <HeroSection />
-      <FeaturesSection />
-      <PricingSection />
-      <Footer />
-    </div>
+      </Page>
+      <footer className="mx-auto flex w-full max-w-[688px] flex-wrap gap-x-6 gap-y-2 p-6 text-mute">
+        <span className="flex-[1_1_200px]">Free and open source</span>
+        <a href="https://github.com/norens/url-shortener" className="underline">
+          GitHub
+        </a>
+        <a href="https://ko-fi.com/nazarfedyshyn" className="underline">
+          Ko-fi
+        </a>
+      </footer>
+    </>
   );
 }

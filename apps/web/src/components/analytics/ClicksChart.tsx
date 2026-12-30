@@ -1,97 +1,47 @@
-"use client";
+import { clicksLabel } from "@/lib/links";
 
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-
-interface Props {
+type ClicksChartProps = {
   data: { date: string; clicks: number }[];
-  period?: string;
-}
-
-const periodLabels: Record<string, string> = {
-  "24h": "last 24 hours",
-  "7d": "last 7 days",
-  "30d": "last 30 days",
-  "90d": "last 90 days",
-  "365d": "last 365 days",
-  all: "all time",
+  hourly: boolean;
 };
 
-export function ClicksChart({ data, period = "7d" }: Props) {
-  const isHourly = period === "24h";
-  const heading = `Clicks (${periodLabels[period] ?? period})`;
+function bucketLabel(date: string, hourly: boolean): string {
+  if (hourly) return `${date.slice(11, 13)}:00`;
+  return new Date(date).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+export function ClicksChart({ data, hourly }: ClicksChartProps) {
+  const max = Math.max(1, ...data.map(({ clicks }) => clicks));
+  const bars = data.map(({ date, clicks }) => ({
+    date,
+    clicks,
+    label: bucketLabel(date, hourly),
+  }));
 
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-      <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">
-        {heading}
-      </h3>
-      <div className="mt-4 h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data}>
-            <CartesianGrid
-              strokeDasharray="3 3"
-              className="stroke-gray-100 dark:stroke-gray-800"
-            />
-            <XAxis
-              dataKey="date"
-              tick={{ fontSize: 12, fill: "#6b7280" }}
-              tickFormatter={(v) => {
-                if (isHourly) {
-                  const d = new Date(v.length <= 13 ? `${v}:00:00` : v);
-                  return d.toLocaleTimeString("en", {
-                    hour: "numeric",
-                    hour12: true,
-                  });
-                }
-                return new Date(v).toLocaleDateString("en", {
-                  month: "short",
-                  day: "numeric",
-                });
-              }}
-            />
-            <YAxis
-              tick={{ fontSize: 12, fill: "#6b7280" }}
-              allowDecimals={false}
-            />
-            <Tooltip
-              labelFormatter={(v) => {
-                if (isHourly) {
-                  const d = new Date(
-                    typeof v === "string" && v.length <= 13 ? `${v}:00:00` : v,
-                  );
-                  return d.toLocaleString("en", {
-                    month: "long",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                    hour12: true,
-                  });
-                }
-                return new Date(v).toLocaleDateString("en", {
-                  month: "long",
-                  day: "numeric",
-                  year: "numeric",
-                });
-              }}
-            />
-            <Line
-              type="monotone"
-              dataKey="clicks"
-              stroke="#2563eb"
-              strokeWidth={2}
-              dot={{ r: 4, fill: "#2563eb" }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
+    <>
+      <div
+        role="img"
+        aria-label={`Clicks: ${bars.map(({ label, clicks }) => `${label} ${clicks}`).join(", ")}`}
+        className="mt-4 flex h-[120px] items-end justify-between gap-1 border-b border-line"
+      >
+        {bars.map(({ date, label, clicks }) => (
+          <div
+            key={date}
+            title={`${label}: ${clicksLabel(clicks)}`}
+            className={`min-w-0 max-w-3 flex-1 rounded-t-xs bg-edge ${clicks ? "min-h-0.5" : ""}`}
+            style={{ height: `${(clicks / max) * 100}%` }}
+          />
+        ))}
       </div>
-    </div>
+      <div aria-hidden="true" className="mt-2 flex justify-between text-mute">
+        <span>{bars[0]?.label}</span>
+        {bars.length > 1 && <span>{bars.at(-1)?.label}</span>}
+      </div>
+    </>
   );
 }

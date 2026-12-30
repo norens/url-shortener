@@ -1,123 +1,101 @@
 "use client";
 
-import { useState } from "react";
+import type { LinkWithClicks } from "@qurl/shared";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Button, StatusLine, TextField } from "@/components/ui";
 import { apiDelete, apiPatch } from "@/lib/api";
+import { MAX_NAME_LENGTH, parseLongUrl } from "@/lib/links";
 
-interface Props {
-  shortCode: string;
-  initialUrl: string;
-  initialTitle: string | null;
-  isActive: boolean;
-  onUpdated: () => void;
-}
+type EditLinkFormProps = {
+  link: LinkWithClicks;
+  onSaved: (code: string) => void;
+  onCancel: () => void;
+};
 
-export function EditLinkForm({
-  shortCode,
-  initialUrl,
-  initialTitle,
-  isActive,
-  onUpdated,
-}: Props) {
-  const [url, setUrl] = useState(initialUrl);
-  const [title, setTitle] = useState(initialTitle ?? "");
+export function EditLinkForm({ link, onSaved, onCancel }: EditLinkFormProps) {
+  const [name, setName] = useState(link.short_code);
+  const [destination, setDestination] = useState(link.long_url);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const path = `/api/links/${link.short_code}`;
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  useEffect(() => nameField.current?.focus(), []);
+
+  async function send(request: () => Promise<unknown>, code: string) {
     setSaving(true);
     setError("");
-
     try {
-      await apiPatch(`/api/links/${shortCode}`, {
-        long_url: url,
-        title: title || undefined,
-      });
-      onUpdated();
+      await request();
+      onSaved(code);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update");
-    } finally {
+      setError((err as Error).message);
       setSaving(false);
     }
   }
 
-  async function handleToggleActive() {
-    setSaving(true);
-    setError("");
+  function save(event: FormEvent) {
+    event.preventDefault();
+    const alias = name.trim();
+    const longUrl = parseLongUrl(destination) ?? destination.trim();
+    const changes = {
+      ...(alias !== link.short_code && { alias }),
+      ...(longUrl !== link.long_url && { long_url: longUrl }),
+    };
+    if (Object.keys(changes).length === 0) return onCancel();
+    send(() => apiPatch(path, changes), alias);
+  }
 
-    try {
-      if (isActive) {
-        await apiDelete(`/api/links/${shortCode}`);
-      } else {
-        await apiPatch(`/api/links/${shortCode}`, { is_active: true });
-      }
-      onUpdated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update");
-    } finally {
-      setSaving(false);
-    }
+  function toggle() {
+    send(
+      () =>
+        link.is_active ? apiDelete(path) : apiPatch(path, { is_active: true }),
+      link.short_code,
+    );
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-      <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">
-        Edit Link
-      </h3>
-      <form onSubmit={handleSave} className="mt-4 space-y-4">
-        {error && (
-          <div className="rounded-md bg-red-50 dark:bg-red-950 p-3 text-sm text-red-700 dark:text-red-400">
-            {error}
-          </div>
-        )}
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Destination URL
-          </label>
-          <input
-            type="url"
-            required
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Title
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
-        </div>
-
-        <div className="flex items-center justify-between pt-2">
-          <button
-            type="button"
-            onClick={handleToggleActive}
-            disabled={saving}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              isActive
-                ? "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
-                : "text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-950"
-            } disabled:opacity-50`}
-          >
-            {isActive ? "Deactivate" : "Reactivate"}
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-lg bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {saving ? "Saving..." : "Save Changes"}
-          </button>
-        </div>
-      </form>
-    </div>
+    <form onSubmit={save} className="mt-6">
+      <TextField
+        ref={nameField}
+        label="Name"
+        hint="If you change the name, the old short link stops working."
+        required
+        maxLength={MAX_NAME_LENGTH}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <TextField
+        label="Destination"
+        required
+        inputMode="url"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={destination}
+        onChange={(event) => setDestination(event.target.value)}
+        className="mt-4"
+      />
+      <StatusLine tone="danger">{error}</StatusLine>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={saving}>
+          Save
+        </Button>
+        <Button variant="plain" onClick={onCancel} className="px-4">
+          Cancel
+        </Button>
+        <Button
+          variant="plain"
+          onClick={toggle}
+          disabled={saving}
+          className="ml-auto"
+        >
+          {link.is_active ? "Turn off" : "Turn on"}
+        </Button>
+      </div>
+    </form>
   );
 }

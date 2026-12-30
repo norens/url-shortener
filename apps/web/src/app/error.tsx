@@ -1,36 +1,27 @@
 "use client";
 
 import { useEffect } from "react";
-import { QUrlLogo } from "@/components/QUrlLogo";
+import { Page } from "@/components/Page";
+import { Button } from "@/components/ui";
 
-export default function ErrorPage({
-  error,
-  reset,
-}: {
+type ErrorPageProps = {
   error: Error & { digest?: string };
   reset: () => void;
-}) {
+};
+
+export default function ErrorPage({ error, reset }: ErrorPageProps) {
   useEffect(() => {
     console.error(error);
   }, [error]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-white dark:bg-gray-950 px-6 text-center">
-      <QUrlLogo size="lg" />
-      <p className="mt-6 text-5xl font-bold text-red-500">Oops</p>
-      <h1 className="mt-4 text-2xl font-bold text-gray-900 dark:text-gray-100">
-        Something went wrong
+    <Page>
+      <h1 className="text-[28px] leading-tight font-medium tracking-tight">
+        This page did not load
       </h1>
-      <p className="mt-2 text-gray-500 dark:text-gray-400">
-        An unexpected error occurred. Please try again.
-      </p>
-      <button
-        type="button"
-        onClick={reset}
-        className="mt-8 rounded-lg bg-gradient-to-r from-violet-600 via-indigo-600 to-blue-600 px-6 py-2.5 text-sm font-semibold text-white hover:opacity-90"
-      >
+      <Button onClick={reset} className="mt-6">
         Try again
-      </button>
-    </div>
+      </Button>
+    </Page>
   );
 }

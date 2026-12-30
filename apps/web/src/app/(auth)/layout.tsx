@@ -1,11 +1,10 @@
-export default function AuthLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+import type { ReactNode } from "react";
+import { Page } from "@/components/Page";
+
+export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
-      <div className="w-full max-w-md p-8">{children}</div>
-    </div>
+    <Page>
+      <div className="max-w-96 pt-6">{children}</div>
+    </Page>
   );
 }

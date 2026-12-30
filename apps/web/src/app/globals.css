@@ -2,6 +2,47 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --ink: #1d2433;
+  --mute: #5c6675;
+  --line: #e4e7ec;
+  --edge: #8a93a1;
+  --link: #1f57d6;
+  --danger: #b3261e;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #1c2028;
+  --ink: #eceef2;
+  --mute: #a4acba;
+  --line: #313743;
+  --edge: #6f7888;
+  --link: #8fb4ff;
+  --danger: #ffb4ab;
+}
+
 @theme inline {
-  --font-sans: var(--font-geist);
+  --font-sans: var(--font-schibsted), "Helvetica Neue", Arial, sans-serif;
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+
+  button,
+  select {
+    cursor: pointer;
+  }
 }
