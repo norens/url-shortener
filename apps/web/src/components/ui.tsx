@@ -1,6 +1,6 @@
 import { type ComponentProps, type ReactNode, useId } from "react";
 
-const BUTTON_VARIANTS = {
+export const BUTTON_VARIANTS = {
   primary: "h-12 rounded-lg bg-ink px-6 font-medium text-bg",
   compact: "h-11 rounded-lg bg-ink px-4 font-medium text-bg",
   outline: "h-11 rounded-lg border border-edge px-4",

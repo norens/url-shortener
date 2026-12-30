@@ -54,6 +54,7 @@ Fill in:
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 NEXT_PUBLIC_API_URL=http://localhost:8787
+NEXT_PUBLIC_SHORT_URL=http://localhost:8787
 ```
 
 ## 4. Run
