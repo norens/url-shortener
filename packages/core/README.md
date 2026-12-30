@@ -48,7 +48,7 @@ app.route("/", core.routes.redirect);
 export default app;
 ```
 
-The links and analytics routes expect your auth middleware to set `userId` on the Hono context (see `CoreVariables`). Mount the redirect routes last, because they catch every path. Codes starting with `api` and the code `health` never redirect.
+The links and analytics routes expect your auth middleware to set `userId` on the Hono context (see `CoreVariables`). Mount the redirect routes last, because they catch every path. The codes `api` and `health` are reserved: they never redirect and cannot be aliases.
 
 `routes.links` also serves the public `GET /api/resolve/:code`, so keep it outside your auth middleware or skip auth for that path.
 

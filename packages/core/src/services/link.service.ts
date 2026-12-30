@@ -10,7 +10,7 @@ import type { CoreHooks } from "../hooks.js";
 import { generateShortCode } from "../lib/codegen.js";
 import * as cacheRepository from "../repositories/cache.repository.js";
 import * as urlRepository from "../repositories/url.repository.js";
-import { MAX_COLLISION_RETRIES } from "../types/index.js";
+import { MAX_COLLISION_RETRIES, type Url } from "../types/index.js";
 
 // --- Input types ---
 
@@ -47,6 +47,25 @@ type ClickTotalEmbed = { total_clicks: number };
 
 function embeddedTotal(x: ClickTotalEmbed | ClickTotalEmbed[] | null) {
   return (Array.isArray(x) ? x[0]?.total_clicks : x?.total_clicks) ?? 0;
+}
+
+type LinkRow = Omit<Url, "user_id"> & {
+  click_totals: ClickTotalEmbed | ClickTotalEmbed[] | null;
+};
+
+function toLink(deps: CoreDeps, row: LinkRow) {
+  return {
+    id: row.id,
+    short_code: row.short_code,
+    short_url: `${deps.shortUrlBase}/${row.short_code}`,
+    long_url: row.long_url,
+    title: row.title,
+    is_active: row.is_active,
+    expires_at: row.expires_at,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    total_clicks: embeddedTotal(row.click_totals),
+  };
 }
 
 // --- Public service functions ---
@@ -190,6 +209,13 @@ export async function deleteLink(deps: Deps, userId: string, code: string) {
   return { cachePromise };
 }
 
+export async function getLink(deps: CoreDeps, userId: string, code: string) {
+  const { data } = await urlRepository.findWithClicks(deps.supabase, code);
+  if (!data) throw new NotFoundError("Link not found");
+  if (data.user_id !== userId) throw new ForbiddenError();
+  return toLink(deps, data);
+}
+
 export async function listLinks(
   deps: CoreDeps,
   userId: string,
@@ -206,18 +232,7 @@ export async function listLinks(
   }
 
   const total = count ?? 0;
-  const links = (data ?? []).map((item) => ({
-    id: item.id,
-    short_code: item.short_code,
-    short_url: `${deps.shortUrlBase}/${item.short_code}`,
-    long_url: item.long_url,
-    title: item.title,
-    is_active: item.is_active,
-    expires_at: item.expires_at,
-    created_at: item.created_at,
-    updated_at: item.updated_at,
-    total_clicks: embeddedTotal(item.click_totals),
-  }));
+  const links = (data ?? []).map((item) => toLink(deps, item));
 
   return {
     data: links,

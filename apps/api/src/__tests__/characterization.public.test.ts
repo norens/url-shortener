@@ -136,8 +136,8 @@ describe("public API characterization", () => {
     expect(await res.json()).toEqual({ error: "Link has expired" });
   });
 
-  it("GET /apifoo returns the plain 404", async () => {
-    const res = await call("/apifoo");
+  it("GET /api returns the plain 404", async () => {
+    const res = await call("/api");
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("404 Not Found");
   });

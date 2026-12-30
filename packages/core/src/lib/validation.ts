@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { ALIAS_REGEX, MAX_ALIAS_LENGTH } from "../types/index.js";
+import {
+  ALIAS_REGEX,
+  MAX_ALIAS_LENGTH,
+  RESERVED_CODES,
+} from "../types/index.js";
 
 export const httpUrlSchema = z
   .string()
@@ -28,6 +32,9 @@ export const shortenSchema = z.object({
       ALIAS_REGEX,
       "Alias can only contain letters, numbers, hyphens, and underscores",
     )
+    .refine((alias) => !RESERVED_CODES.includes(alias), {
+      message: "This alias is reserved",
+    })
     .optional(),
   title: z.string().max(255).optional(),
   expires_at: z

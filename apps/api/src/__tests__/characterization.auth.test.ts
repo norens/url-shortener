@@ -324,4 +324,72 @@ describe("authenticated API characterization", () => {
       links_limit: 20,
     });
   });
+
+  it("GET /api/links/:code returns that link, not one that mentions its code", async () => {
+    seed(url("abc1234", "u1", { long_url: "https://example.com/right" }));
+    seed(
+      url("other12", "u1", {
+        long_url: "https://example.com/abc1234",
+        created_at: "2026-02-01T00:00:00.000Z",
+      }),
+    );
+    const res = await authed("/api/links/abc1234", "valid-token");
+    expect(res.status).toBe(200);
+    const body = await res.json<Record<string, unknown>>();
+    expect(body).toMatchObject({
+      short_code: "abc1234",
+      long_url: "https://example.com/right",
+      total_clicks: 0,
+    });
+    expect(body).not.toHaveProperty("user_id");
+  });
+
+  it("GET /api/links/:code rejects missing links, other users and no token", async () => {
+    seed(url("theirs1", "u2"));
+    expect((await authed("/api/links/nope", "valid-token")).status).toBe(404);
+    expect((await authed("/api/links/theirs1", "valid-token")).status).toBe(
+      403,
+    );
+    expect((await authed("/api/links/theirs1", null)).status).toBe(401);
+  });
+
+  it.each([
+    "a,b",
+    "(draft)",
+    "100%",
+    "a_b",
+    'say "hi"',
+    "c:\\dir",
+    "a.b",
+  ])("search matches %s literally", async (text) => {
+    seed(url("match12", "u1", { title: `x ${text} y` }));
+    seed(url("other12", "u1", { title: "aXb 100 draft" }));
+    const res = await authed(
+      `/api/links?search=${encodeURIComponent(text)}`,
+      "valid-token",
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json<{ data: { short_code: string }[] }>();
+    expect(body.data.map((l) => l.short_code)).toEqual(["match12"]);
+  });
+
+  it("an alias that only starts with api redirects", async () => {
+    const created = await shorten("valid-token", {
+      long_url: "https://example.com/docs",
+      alias: "api-doc",
+    });
+    expect(created.status).toBe(201);
+    const res = await call("/api-doc", { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("https://example.com/docs");
+  });
+
+  it.each(["api", "health"])("reserved alias %s is rejected", async (alias) => {
+    const res = await shorten("valid-token", {
+      long_url: "https://example.com",
+      alias,
+    });
+    expect(res.status).toBe(400);
+    expect(db.urls).toHaveLength(0);
+  });
 });
