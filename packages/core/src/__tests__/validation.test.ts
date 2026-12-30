@@ -21,7 +21,7 @@ describe("shortenSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("accepts optional alias (max 7 chars, alphanumeric + hyphens)", () => {
+  it("accepts optional alias (max 50 chars, alphanumeric + hyphens)", () => {
     const result = shortenSchema.safeParse({
       long_url: "https://example.com",
       alias: "my-link",
@@ -29,12 +29,17 @@ describe("shortenSchema", () => {
     expect(result.success).toBe(true);
   });
 
-  it("rejects alias > 7 chars", () => {
-    const result = shortenSchema.safeParse({
-      long_url: "https://example.com",
-      alias: "toolongalias",
-    });
-    expect(result.success).toBe(false);
+  it.each([
+    ["shortenSchema", shortenSchema, { long_url: "https://example.com" }],
+    ["updateLinkSchema", updateLinkSchema, {}],
+  ])("%s applies the alias rules", (_name, schema, base) => {
+    const ok = (alias: string) => schema.safeParse({ ...base, alias }).success;
+    expect(ok("a".repeat(50))).toBe(true);
+    expect(ok("a".repeat(51))).toBe(false);
+    expect(ok("health")).toBe(false);
+    expect(ok("api")).toBe(false);
+    expect(ok("my link")).toBe(false);
+    expect(ok("")).toBe(false);
   });
 
   it("rejects alias with invalid chars (spaces, @)", () => {

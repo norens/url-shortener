@@ -38,6 +38,7 @@ export interface UpdateLinkRequest {
   long_url?: string;
   title?: string;
   is_active?: boolean;
+  alias?: string;
 }
 
 export interface ShortenResponse {
@@ -49,6 +50,7 @@ export interface ShortenResponse {
 }
 
 export interface LinkWithClicks extends Url {
+  short_url: string;
   total_clicks: number;
 }
 

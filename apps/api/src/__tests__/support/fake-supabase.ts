@@ -158,7 +158,16 @@ class Builder implements PromiseLike<unknown> {
 
     let matched = rows.filter((r) => this.filters.every((f) => f(r)));
     if (this.op === "update") {
-      for (const r of matched) Object.assign(r, this.payload);
+      for (const r of matched) {
+        const before = r.short_code;
+        Object.assign(r, this.payload);
+        if (this.table === "urls" && r.short_code !== before) {
+          for (const child of [...this.db.click_totals, ...this.db.url_scans]) {
+            if (child.short_code === before)
+              child.short_code = r.short_code as string;
+          }
+        }
+      }
       return this.finish(this.returning ? matched : [], null);
     }
 

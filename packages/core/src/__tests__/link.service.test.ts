@@ -23,10 +23,14 @@ vi.mock("../lib/codegen.js", () => ({
 }));
 
 import type { CoreDeps, Deps } from "../deps.js";
-import { GoneError, NotFoundError } from "../errors/index.js";
+import { ConflictError, GoneError, NotFoundError } from "../errors/index.js";
 import * as cacheRepo from "../repositories/cache.repository.js";
 import * as urlRepo from "../repositories/url.repository.js";
-import { listLinks, resolveLink } from "../services/link.service.js";
+import {
+  listLinks,
+  resolveLink,
+  updateLink,
+} from "../services/link.service.js";
 
 const mockDeps = {
   supabase: {},
@@ -158,5 +162,23 @@ describe("listLinks", () => {
     );
 
     expect(res.data.map((l) => l.total_clicks)).toEqual([7, 3, 0]);
+  });
+});
+
+describe("updateLink", () => {
+  it("reports a unique violation on rename as a taken alias", async () => {
+    vi.mocked(urlRepo.findWithOwnership).mockResolvedValue({
+      data: { user_id: "user-1" },
+    } as unknown as Awaited<ReturnType<typeof urlRepo.findWithOwnership>>);
+    vi.mocked(urlRepo.codeExists).mockResolvedValue(false);
+    vi.mocked(urlRepo.update).mockResolvedValue({
+      data: null,
+      error: { code: "23505" },
+    } as unknown as Awaited<ReturnType<typeof urlRepo.update>>);
+
+    await expect(
+      updateLink(mockDeps, "user-1", "old", { alias: "raced" }),
+    ).rejects.toThrow(new ConflictError("This alias is already taken"));
+    expect(cacheRepo.deleteCachedUrl).not.toHaveBeenCalled();
   });
 });
