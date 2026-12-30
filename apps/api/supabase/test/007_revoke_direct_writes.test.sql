@@ -10,6 +10,9 @@ BEGIN
         IF has_table_privilege(r, t, p) THEN
           RAISE EXCEPTION '% still has % on %', r, p, t;
         END IF;
+        IF p IN ('INSERT', 'UPDATE') AND has_any_column_privilege(r, t, p) THEN
+          RAISE EXCEPTION '% still has column % on %', r, p, t;
+        END IF;
       END LOOP;
     END LOOP;
   END LOOP;

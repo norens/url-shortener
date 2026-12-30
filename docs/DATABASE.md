@@ -24,7 +24,7 @@ Shortened links. `user_id` is nullable for anonymous links.
 |---|---|---|---|
 | `id` | `UUID` (PK) | `gen_random_uuid()` | Unique link ID |
 | `user_id` | `UUID` (FK, nullable) | -- | Owner; null for anonymous links |
-| `short_code` | `VARCHAR(10)` (UNIQUE) | -- | The short URL slug |
+| `short_code` | `VARCHAR(64)` (UNIQUE) | -- | The short URL slug |
 | `long_url` | `TEXT` | -- | Destination URL |
 | `title` | `VARCHAR(255)` | -- | Optional display title |
 | `is_active` | `BOOLEAN` | `true` | Whether the link redirects |
@@ -38,7 +38,7 @@ Aggregate click counter per link. Auto-created via trigger when a URL is inserte
 
 | Column | Type | Default | Description |
 |---|---|---|---|
-| `short_code` | `VARCHAR(10)` (PK, FK) | -- | References `urls(short_code)`, cascade delete |
+| `short_code` | `VARCHAR(64)` (PK, FK) | -- | References `urls(short_code)`, cascade update and delete |
 | `total_clicks` | `BIGINT` | `0` | Running click count |
 | `updated_at` | `TIMESTAMPTZ` | `now()` | Last click timestamp |
 
@@ -49,7 +49,7 @@ Individual click events for analytics.
 | Column | Type | Default | Description |
 |---|---|---|---|
 | `id` | `BIGSERIAL` (PK) | auto | Event ID |
-| `short_code` | `VARCHAR(10)` (FK) | -- | References `urls(short_code)`, cascade delete |
+| `short_code` | `VARCHAR(64)` (FK) | -- | References `urls(short_code)`, cascade update and delete |
 | `scanned_at` | `TIMESTAMPTZ` | `now()` | When the click occurred |
 | `country` | `VARCHAR(2)` | -- | ISO country code (from CF headers) |
 | `city` | `VARCHAR(100)` | -- | City name (from CF headers) |
