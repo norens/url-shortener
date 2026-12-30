@@ -132,6 +132,21 @@ describe("creating", () => {
     expect(apiPost).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps text entered while the link is being created", async () => {
+    let finish = (_: LinkWithClicks) => {};
+    vi.mocked(apiPost).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const field = await open();
+    type(field, "https://example.com/a");
+    enter(field);
+    type(field, "https://example.com/b");
+    await act(async () => finish(link("abc1234")));
+    expect(field).toHaveValue("https://example.com/b");
+  });
+
   it("shows why a link was not created and keeps the text", async () => {
     vi.mocked(apiPost).mockRejectedValue(
       new Error("You have reached the limit of 20 links."),
@@ -164,6 +179,15 @@ describe("pasting", () => {
     expect(field).toHaveValue("");
     other.remove();
   });
+});
+
+it("keeps signed-in people in their account when they click the logo", async () => {
+  await open();
+  expect(screen.getByRole("link", { name: "Qurl" })).toHaveAttribute(
+    "href",
+    "/links",
+  );
+  await screen.findByRole("link", { name: "cv" });
 });
 
 describe("the list", () => {

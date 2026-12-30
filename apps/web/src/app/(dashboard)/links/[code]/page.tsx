@@ -12,6 +12,7 @@ import { useApiSWR } from "@/hooks/useApiSWR";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import {
   clicksLabel,
+  copyBlocked,
   linkState,
   STATE_LABELS,
   withoutScheme,
@@ -28,14 +29,14 @@ export default function LinkPage({ params }: LinkPageProps) {
   } = useApiSWR<LinkWithClicks>(`/api/links/${code}`);
 
   return (
-    <Page action={{ href: "/links", label: "All links" }}>
-      {link ? (
+    <Page home="/links" action={{ href: "/links", label: "All links" }}>
+      {error?.message === "Link not found" ? (
+        <h1 className="text-xl font-medium">Link not found</h1>
+      ) : link ? (
         <>
           <LinkHeader link={link} onChanged={() => mutate()} />
           <Clicks code={code} />
         </>
-      ) : error?.message === "Link not found" ? (
-        <h1 className="text-xl font-medium">Link not found</h1>
       ) : error ? (
         <LoadError error={error} onRetry={() => mutate()} />
       ) : (
@@ -99,8 +100,7 @@ function LinkHeader({ link, onChanged }: LinkHeaderProps) {
         </div>
       </div>
       <StatusLine tone="danger">
-        {blocked &&
-          `Your browser blocked copying. The link is ${link.short_url}`}
+        {blocked && copyBlocked(link.short_url)}
       </StatusLine>
       {editing && (
         <EditLinkForm link={link} onSaved={onSaved} onCancel={close} />

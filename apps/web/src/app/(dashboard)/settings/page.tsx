@@ -25,7 +25,7 @@ export default function SettingsPage() {
   }, []);
 
   return (
-    <Page action={{ href: "/links", label: "All links" }}>
+    <Page home="/links" action={{ href: "/links", label: "All links" }}>
       <h1 className="text-[28px] leading-tight font-medium tracking-tight">
         Settings
       </h1>

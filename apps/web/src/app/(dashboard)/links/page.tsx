@@ -13,7 +13,7 @@ import { Button, LoadError, StatusLine, TextField } from "@/components/ui";
 import { useApiSWR } from "@/hooks/useApiSWR";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { apiPost } from "@/lib/api";
-import { parseLongUrl, withoutScheme } from "@/lib/links";
+import { copyBlocked, parseLongUrl, withoutScheme } from "@/lib/links";
 
 const PAGE_SIZE = 20;
 const FIELD_LABEL = "Paste a link to shorten, or type to search";
@@ -77,8 +77,7 @@ export default function LinksPage() {
       });
       const ok = await copy(link.short_url);
       report(`${ok ? "Copied" : "Created"} ${withoutScheme(link.short_url)}`);
-      setText("");
-      setQuery("");
+      setText((current) => (current === text ? "" : current));
       mutateAll(
         (key) => typeof key === "string" && key.startsWith("/api/links?"),
       );
@@ -92,14 +91,11 @@ export default function LinksPage() {
 
   async function copyRow(shortUrl: string) {
     const ok = await copy(shortUrl);
-    report(
-      ok ? "" : `Your browser blocked copying. The link is ${shortUrl}`,
-      !ok,
-    );
+    report(ok ? "" : copyBlocked(shortUrl), !ok);
   }
 
   return (
-    <Page action={{ href: "/settings", label: "Settings" }}>
+    <Page home="/links" action={{ href: "/settings", label: "Settings" }}>
       <h1 className="sr-only">Your links</h1>
       <form onSubmit={create} className="flex flex-wrap gap-2">
         <TextField

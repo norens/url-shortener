@@ -5,9 +5,9 @@ import { type FormEvent, useRef, useState } from "react";
 import { Button, StatusLine, TextField } from "@/components/ui";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { request } from "@/lib/api";
-import { withoutScheme } from "@/lib/links";
+import { copyBlocked, withoutScheme } from "@/lib/links";
 
-const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
+const BARE_DOMAIN = /^[^\s:/]+\.[^\s]+$/;
 
 export function ShortenForm() {
   const [text, setText] = useState("");
@@ -32,18 +32,22 @@ export function ShortenForm() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            url: SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`,
+            url: BARE_DOMAIN.test(trimmed) ? `https://${trimmed}` : trimmed,
           }),
         },
       );
       setShortUrl(link.short_url);
-      setText("");
+      setText((current) => (current === text ? "" : current));
     } catch (err) {
       setError((err as Error).message);
     } finally {
       busy.current = false;
       setLoading(false);
     }
+  }
+
+  async function copyShortUrl() {
+    setError((await copy(shortUrl)) ? "" : copyBlocked(shortUrl));
   }
 
   return (
@@ -65,30 +69,31 @@ export function ShortenForm() {
           Shorten
         </Button>
       </form>
-      <StatusLine tone={error ? "danger" : "mute"}>
-        {error ||
-          (shortUrl ? (
-            <span className="flex flex-wrap items-center justify-between gap-x-4">
-              <a href={shortUrl} className="text-xl break-all text-link">
-                {withoutScheme(shortUrl)}
-              </a>
-              <Button
-                variant="plain"
-                onClick={() => copy(shortUrl)}
-                className="font-medium text-ink"
-              >
-                {copied === shortUrl ? "Copied" : "Copy"}
-              </Button>
-            </span>
-          ) : (
-            <>
-              Works without an account for 7 days.{" "}
-              <Link href="/signup" className="underline">
-                Sign up
-              </Link>{" "}
-              to keep links and count clicks.
-            </>
-          ))}
+      <StatusLine>
+        {error && <span className="block text-danger">{error}</span>}
+        {shortUrl && (
+          <span className="flex flex-wrap items-center justify-between gap-x-4">
+            <a href={shortUrl} className="text-xl break-all text-link">
+              {withoutScheme(shortUrl)}
+            </a>
+            <Button
+              variant="plain"
+              onClick={copyShortUrl}
+              className="font-medium text-ink"
+            >
+              {copied === shortUrl ? "Copied" : "Copy"}
+            </Button>
+          </span>
+        )}
+        {!error && !shortUrl && (
+          <>
+            Works without an account for 7 days.{" "}
+            <Link href="/signup" className="underline">
+              Sign up
+            </Link>{" "}
+            to keep links and count clicks.
+          </>
+        )}
       </StatusLine>
     </>
   );

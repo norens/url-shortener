@@ -235,6 +235,14 @@ describe("failures", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
+  it("stops showing a cached link once it is gone", async () => {
+    await edit();
+    current = new Error("Link not found");
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(await screen.findByText("Link not found")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+  });
+
   it("recovers from a failed load of the link", async () => {
     current = new Error("Failed to fetch link");
     await open();

@@ -8,10 +8,10 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-type Preview = { longUrl: string } | { problem: string };
+type Preview = { longUrl: string } | { problem: string; canRetry?: boolean };
 
 const MISSING = { problem: "This link does not exist." };
-const UNKNOWN = { problem: "Could not check this link. Try again." };
+const UNKNOWN = { problem: "Could not check this link.", canRetry: true };
 
 async function loadPreview(code: string): Promise<Preview> {
   if (!LINK_CODE.test(code)) return MISSING;
@@ -48,6 +48,11 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
     return (
       <Page>
         <h1 className="text-xl font-medium">{preview.problem}</h1>
+        {preview.canRetry && (
+          <a href={`/p/${code}`} className="mt-6 inline-block underline">
+            Try again
+          </a>
+        )}
       </Page>
     );
   }

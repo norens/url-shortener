@@ -55,6 +55,7 @@ describe("LandingPage", () => {
     [" github.com ", "https://github.com"],
     ["http://a.co", "http://a.co"],
     ["ftp://a.co/x", "ftp://a.co/x"],
+    ["hello", "hello"],
   ])("sends %j as %j", async (text, url) => {
     respond(400, {});
     render(<LandingPage />);
@@ -90,6 +91,43 @@ describe("LandingPage", () => {
     fireEvent.submit(field.closest("form")!);
     await screen.findByRole("link", { name: "q.nazarf.dev/abc1234" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps text entered while the link is being created", async () => {
+    respond(201, { short_url: "https://q.nazarf.dev/abc1234" });
+    render(<LandingPage />);
+    const field = submit("https://example.com/a");
+    fireEvent.change(field, { target: { value: "https://example.com/b" } });
+    await screen.findByRole("link", { name: "q.nazarf.dev/abc1234" });
+    expect(field).toHaveValue("https://example.com/b");
+  });
+
+  it("keeps the last short link when the next one fails", async () => {
+    respond(201, { short_url: "https://q.nazarf.dev/abc1234" });
+    render(<LandingPage />);
+    submit("https://example.com/a");
+    await screen.findByRole("link", { name: "q.nazarf.dev/abc1234" });
+    respond(400, { error: { issues: [{ message: "Invalid URL format" }] } });
+    submit("hello");
+    await screen.findByText("Invalid URL format");
+    expect(
+      screen.getByRole("link", { name: "q.nazarf.dev/abc1234" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives the address when copying is refused", async () => {
+    vi.stubGlobal("navigator", {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    respond(201, { short_url: "https://q.nazarf.dev/abc1234" });
+    render(<LandingPage />);
+    submit("https://example.com/a");
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    expect(
+      await screen.findByText(
+        "Your browser blocked copying. The link is https://q.nazarf.dev/abc1234",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("does nothing for an empty field", () => {

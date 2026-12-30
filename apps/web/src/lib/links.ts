@@ -32,3 +32,7 @@ export function clicksLabel(clicks: number): string {
 }
 
 export const STATE_LABELS = { off: "Turned off", expired: "Expired" };
+
+export function copyBlocked(shortUrl: string): string {
+  return `Your browser blocked copying. The link is ${shortUrl}`;
+}

@@ -51,7 +51,6 @@ describe("PreviewPage", () => {
     [404, "Not found", "This link does not exist."],
     [410, "Link has been deactivated", "This link is turned off."],
     [410, "Link has expired", "This link has expired."],
-    [500, "Internal", "Could not check this link. Try again."],
   ])("explains %s %s", async (status, error, message) => {
     respond(status, { error });
     await open();
@@ -59,12 +58,17 @@ describe("PreviewPage", () => {
     expect(screen.queryByRole("link", { name: "Continue" })).toBeNull();
   });
 
-  it("explains a network failure", async () => {
-    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+  it.each([
+    ["a network failure", () => fetchMock.mockRejectedValue(new TypeError())],
+    ["a server error", () => respond(500, { error: "Internal" })],
+  ])("offers another try after %s", async (_, fail) => {
+    fail();
     await open();
-    expect(
-      screen.getByText("Could not check this link. Try again."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Could not check this link.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute(
+      "href",
+      "/p/cv",
+    );
   });
 
   it("does not ask the server about an impossible code", async () => {

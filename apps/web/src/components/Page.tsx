@@ -2,15 +2,16 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 type PageProps = {
+  home?: string;
   action?: { href: string; label: string };
   children: ReactNode;
 };
 
-export function Page({ action, children }: PageProps) {
+export function Page({ home = "/", action, children }: PageProps) {
   return (
     <>
       <header className="mx-auto flex w-full max-w-[688px] items-center justify-between p-6">
-        <Link href="/" className="py-2 text-xl font-medium">
+        <Link href={home} className="py-2 text-xl font-medium">
           Qurl
         </Link>
         {action && (
