@@ -158,7 +158,16 @@ class Builder implements PromiseLike<unknown> {
 
     let matched = rows.filter((r) => this.filters.every((f) => f(r)));
     if (this.op === "update") {
-      for (const r of matched) Object.assign(r, this.payload);
+      for (const r of matched) {
+        const before = r.short_code;
+        Object.assign(r, this.payload);
+        if (this.table === "urls" && r.short_code !== before) {
+          for (const child of [...this.db.click_totals, ...this.db.url_scans]) {
+            if (child.short_code === before)
+              child.short_code = r.short_code as string;
+          }
+        }
+      }
       return this.finish(this.returning ? matched : [], null);
     }
 
@@ -210,6 +219,12 @@ function tally(values: string[]) {
     );
 }
 
+function refererHost(referer: unknown) {
+  if (typeof referer !== "string" || !referer.includes("://")) return "";
+  if (!URL.canParse(referer)) return "";
+  return new URL(referer).hostname.toLowerCase().replace(/^www\./, "");
+}
+
 function linkAnalytics(
   db: FakeDb,
   code: string,
@@ -229,6 +244,7 @@ function linkAnalytics(
       .sort((a, b) => (a.key < b.key ? -1 : 1)),
     top_countries: tally(present("country")).slice(0, 10),
     top_cities: tally(present("city")).slice(0, 10),
+    top_referers: tally(scans.map((s) => refererHost(s.referer))).slice(0, 10),
     devices: tally(scans.map((s) => String(s.device_type ?? "unknown"))),
     recent_scans: [...scans]
       .sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0))

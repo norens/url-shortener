@@ -13,6 +13,7 @@ Both API and web deploy to Cloudflare Workers. Everything runs on one Cloudflare
 ```
 qurl.nazarf.dev        -> Cloudflare Workers (Next.js via OpenNext)
 api.qurl.nazarf.dev    -> Cloudflare Workers (Hono)
+q.nazarf.dev           -> the same Hono Worker (short links)
 Cloudflare KV          -> URL cache + rate limiting
 Supabase               -> PostgreSQL + Auth
 ```
@@ -47,7 +48,16 @@ npx wrangler kv namespace create URL_CACHE
 
 ### Custom domain
 
-The route `api.qurl.nazarf.dev` is configured in `wrangler.toml`. Cloudflare auto-creates DNS records on deploy.
+The routes `api.qurl.nazarf.dev` and `q.nazarf.dev` are configured in `wrangler.toml`. Cloudflare auto-creates DNS records on deploy. New short links use `q.nazarf.dev`; links on `api.qurl.nazarf.dev` keep working.
+
+Uploading a Worker version does not add domains. Run `npx wrangler triggers deploy` from `apps/api/` after adding a route.
+
+### API variables
+
+`[vars]` in `wrangler.toml` sets the hosts, without trailing slashes:
+
+- `SHORT_URL_BASE`: `https://q.nazarf.dev`, the host of new short links
+- `WEB_URL`: `https://qurl.nazarf.dev`, where `/` and `/<code>+` redirect
 
 ## Deploy Web
 

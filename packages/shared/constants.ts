@@ -19,5 +19,3 @@ export const PLAN_LIMITS = {
 export const ANONYMOUS_LINK_EXPIRY_DAYS = 7;
 export const ANONYMOUS_RATE_LIMIT = 5;
 export const ANONYMOUS_RATE_LIMIT_WINDOW = 3600;
-
-export const SHORT_URL_BASE = "https://api.qurl.nazarf.dev";

@@ -25,6 +25,8 @@ app.use(
   }),
 );
 
+app.get("/", (c) => c.redirect(c.env.WEB_URL, 302));
+
 // Health check
 app.get("/health", (c) => c.json({ status: "ok" }));
 

@@ -34,9 +34,13 @@ Fill in:
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ENVIRONMENT=development
+SHORT_URL_BASE=http://localhost:8787
+WEB_URL=http://localhost:3000
 ```
 
-Get these from Supabase > Settings > API.
+Get the Supabase values from Supabase > Settings > API.
+
+`pnpm dev` runs the top-level environment of `wrangler.toml`, which holds the production hosts, so keep the `SHORT_URL_BASE` and `WEB_URL` overrides.
 
 ### Web (`apps/web/.env.local`)
 

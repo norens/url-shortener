@@ -149,7 +149,7 @@ describe("authenticated API characterization", () => {
     });
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({
-      error: "Link limit reached. Upgrade your plan for more links.",
+      error: "You have reached the limit of 2 links.",
     });
   });
 
@@ -254,6 +254,70 @@ describe("authenticated API characterization", () => {
     expect(invalid.status).toBe(400);
   });
 
+  it("renames a link and keeps its clicks", async () => {
+    seed(url("old", "u1"));
+    db.click_totals[0].total_clicks = 3;
+    db.url_scans.push({ short_code: "old" });
+    expect((await call("/old", { redirect: "manual" })).status).toBe(302);
+    await env.URL_CACHE.put("url:my-resume", "{}");
+
+    const res = await authed("/api/links/old", "valid-token", "PATCH", {
+      alias: "my-resume",
+      title: "CV",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      short_code: "my-resume",
+      title: "CV",
+    });
+    expect(await env.URL_CACHE.get("url:old")).toBeNull();
+    expect(await env.URL_CACHE.get("url:my-resume")).toBeNull();
+    expect(db.url_scans.map((s) => s.short_code)).toEqual([
+      "my-resume",
+      "my-resume",
+    ]);
+
+    const link = await authed("/api/links/my-resume", "valid-token");
+    expect(await link.json()).toMatchObject({ total_clicks: 4 });
+    expect((await call("/old", { redirect: "manual" })).status).toBe(404);
+    expect((await call("/my-resume", { redirect: "manual" })).status).toBe(302);
+  });
+
+  it("rejects a taken name and changes nothing", async () => {
+    seed(url("first", "u1"));
+    seed(url("second", "u2", { long_url: "https://example.com/b" }));
+    const res = await authed("/api/links/first", "valid-token", "PATCH", {
+      alias: "second",
+      title: "changed",
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "This alias is already taken" });
+    expect(db.urls.map((u) => [u.short_code, u.title])).toEqual([
+      ["first", null],
+      ["second", null],
+    ]);
+    expect((await call("/first", { redirect: "manual" })).status).toBe(302);
+    expect((await call("/second", { redirect: "manual" })).status).toBe(302);
+  });
+
+  it("accepts the current name unchanged", async () => {
+    seed(url("same", "u1"));
+    const res = await authed("/api/links/same", "valid-token", "PATCH", {
+      alias: "same",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ short_code: "same" });
+  });
+
+  it("does not rename another user's link", async () => {
+    seed(url("theirs", "u2"));
+    const res = await authed("/api/links/theirs", "valid-token", "PATCH", {
+      alias: "mine-now",
+    });
+    expect(res.status).toBe(403);
+    expect(db.urls[0].short_code).toBe("theirs");
+  });
+
   it("DELETE own link deactivates it, evicts the cache and redirect returns 410", async () => {
     seed(url("del1234", "u1"));
     await env.URL_CACHE.put("url:del1234", "{}");
@@ -289,6 +353,7 @@ describe("authenticated API characterization", () => {
       "short_code",
       "top_cities",
       "top_countries",
+      "top_referers",
       "total_clicks",
     ]);
     expect(Object.keys(body.devices).sort()).toEqual([
@@ -296,6 +361,23 @@ describe("authenticated API characterization", () => {
       "mobile",
       "tablet",
       "unknown",
+    ]);
+  });
+
+  it("analytics groups click sources by host, null meaning direct", async () => {
+    seed(url("src1234", "u1"));
+    const scanned_at = new Date().toISOString();
+    for (const referer of [
+      "https://www.t.me/some/post",
+      "https://user@T.me:8443/x?y=1",
+      null,
+    ]) {
+      db.url_scans.push({ short_code: "src1234", scanned_at, referer });
+    }
+    const res = await authed("/api/analytics/src1234", "valid-token");
+    expect((await res.json<{ top_referers: unknown }>()).top_referers).toEqual([
+      { referer: "t.me", clicks: 2 },
+      { referer: null, clicks: 1 },
     ]);
   });
 

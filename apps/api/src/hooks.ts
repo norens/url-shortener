@@ -33,7 +33,7 @@ export const hooks: CoreHooks = {
 
     if (profile && count !== null && count >= profile.links_limit) {
       throw new LimitReachedError(
-        "Link limit reached. Upgrade your plan for more links.",
+        `You have reached the limit of ${profile.links_limit} links.`,
       );
     }
   },

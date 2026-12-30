@@ -36,6 +36,7 @@ export const core = createCore<Env>({
     kv: env.URL_CACHE,
   }),
   hooks,
+  previewUrl: (_env, code) => `https://sho.rt/preview/${code}`,
 });
 
 const app = new Hono<{ Bindings: Env }>();
@@ -50,6 +51,8 @@ export default app;
 
 The links and analytics routes expect your auth middleware to set `userId` on the Hono context (see `CoreVariables`). Mount the redirect routes last, because they catch every path. The codes `api` and `health` are reserved: they never redirect and cannot be aliases.
 
+`previewUrl` is optional. When set, a short link followed by `+` (`/abc+`) redirects to the address it returns, so your app can show where the link goes. Core does not look up the code or count a click, so that page has to handle unknown codes. Without `previewUrl`, such addresses answer 404.
+
 `routes.links` also serves the public `GET /api/resolve/:code`, so keep it outside your auth middleware or skip auth for that path.
 
 ## Hooks
@@ -62,11 +65,15 @@ All hooks are optional and receive `deps` (`supabase`, `kv`, `shortUrlBase`).
 | `shouldTrackClick({ deps, userId })` | tracks every click | Return `false` to skip recording a click. |
 | `analyticsRetentionDays({ deps, userId })` | `-1` (unlimited) | Number of days of analytics a user can see. |
 
+Bots, link previews, prefetches and `HEAD` requests are redirected but not counted, and `shouldTrackClick` is not called for them.
+
 ## Migrations
 
 `migrations/0001_core.sql` creates `urls`, `click_totals`, `url_scans`, their indexes, the `handle_new_url` trigger and the `increment_clicks` function. Row level security is enabled on all three tables without policies, so only the `service_role` key reaches them, and `increment_clicks` is executable by `service_role` only.
 
-Apply `0001` and `0002` in order. From 0.1.1 the analytics route calls `get_link_analytics`, so it needs `0002_link_analytics.sql`.
+`migrations/0002_link_analytics.sql` adds the `get_link_analytics` function. `migrations/0003_link_names_and_referers.sql` widens `short_code` to 64 characters, makes renaming a link carry its clicks over and adds `top_referers` to the analytics.
+
+Apply `0001`, `0002` and `0003` in order. From 0.1.1 the analytics route calls `get_link_analytics`, so it needs `0002_link_analytics.sql`. From 0.2.0 apply `0003_link_names_and_referers.sql` before you upgrade.
 
 Copy each migration from `node_modules/@nazarf/qurl-core/migrations/` into your app's `supabase/migrations/` under your own number. Later core versions add new numbered files; copy the new ones when you upgrade. `urls.user_id` is a plain nullable `UUID` with no foreign key, so it can point at whatever user table your app has.
 

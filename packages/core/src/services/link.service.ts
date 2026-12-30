@@ -10,7 +10,11 @@ import type { CoreHooks } from "../hooks.js";
 import { generateShortCode } from "../lib/codegen.js";
 import * as cacheRepository from "../repositories/cache.repository.js";
 import * as urlRepository from "../repositories/url.repository.js";
-import { MAX_COLLISION_RETRIES, type Url } from "../types/index.js";
+import {
+  MAX_COLLISION_RETRIES,
+  type UpdateLinkRequest,
+  type Url,
+} from "../types/index.js";
 
 // --- Input types ---
 
@@ -176,21 +180,41 @@ export async function updateLink(
   deps: Deps,
   userId: string,
   code: string,
-  updates: Record<string, unknown>,
+  updates: UpdateLinkRequest,
 ) {
   await verifyOwnership(deps, userId, code);
+
+  const { alias, ...fields } = updates;
+  const newCode = alias === code ? undefined : alias;
+
+  if (newCode && (await urlRepository.codeExists(deps.supabase, newCode))) {
+    throw new ConflictError("This alias is already taken");
+  }
 
   const { data, error } = await urlRepository.update(
     deps.supabase,
     code,
-    updates,
+    newCode ? { ...fields, short_code: newCode } : fields,
+    userId,
   );
+
+  if (error?.code === "23505") {
+    throw new ConflictError("This alias is already taken");
+  }
+
+  if (error?.code === "PGRST116") {
+    throw new NotFoundError("Link not found");
+  }
 
   if (error || !data) {
     throw new InternalError("Failed to update link");
   }
 
-  const cachePromise = cacheRepository.deleteCachedUrl(deps.kv, code);
+  const cachePromise = Promise.all(
+    [code, ...(newCode ? [newCode] : [])].map((c) =>
+      cacheRepository.deleteCachedUrl(deps.kv, c),
+    ),
+  );
 
   return { data, cachePromise };
 }
@@ -198,7 +222,11 @@ export async function updateLink(
 export async function deleteLink(deps: Deps, userId: string, code: string) {
   await verifyOwnership(deps, userId, code);
 
-  const { error } = await urlRepository.deactivate(deps.supabase, code);
+  const { error } = await urlRepository.deactivate(deps.supabase, code, userId);
+
+  if (error?.code === "PGRST116") {
+    throw new NotFoundError("Link not found");
+  }
 
   if (error) {
     throw new InternalError("Failed to deactivate link");

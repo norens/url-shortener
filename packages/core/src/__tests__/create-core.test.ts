@@ -54,6 +54,7 @@ import {
   type Deps,
   LimitReachedError,
 } from "../index.js";
+import * as cacheRepo from "../repositories/cache.repository.js";
 import * as clickTotalRepo from "../repositories/click-total.repository.js";
 import * as scanRepo from "../repositories/scan.repository.js";
 import * as urlRepo from "../repositories/url.repository.js";
@@ -63,11 +64,15 @@ type TestEnv = { SHORT_URL_BASE: string };
 const env: TestEnv = { SHORT_URL_BASE: "https://s.example" };
 const deps = { supabase: {}, kv: {} } as unknown as Deps;
 
-function mount(hooks?: CoreHooks) {
+function mount(
+  hooks?: CoreHooks,
+  previewUrl?: (env: TestEnv, code: string) => string,
+) {
   const core = createCore<TestEnv>({
     shortUrlBase: (e) => e.SHORT_URL_BASE,
     deps: () => deps,
     hooks,
+    previewUrl,
   });
   const app = new Hono<{ Bindings: TestEnv; Variables: CoreVariables }>();
   app.onError(core.errorHandler);
@@ -227,5 +232,42 @@ describe("createCore", () => {
         error: expect.stringContaining("scan write down"),
       }),
     );
+  });
+
+  const previewUrl = (e: TestEnv, code: string) =>
+    `${e.SHORT_URL_BASE}/p/${code}`;
+
+  it.each([
+    "/cv+",
+    "/cv%2B",
+  ])("redirects %s to the preview address without a lookup or a click", async (path) => {
+    const res = await call(mount(undefined, previewUrl), path);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("https://s.example/p/cv");
+    expect(cacheRepo.getCachedUrl).not.toHaveBeenCalled();
+    expect(scanRepo.insertScan).not.toHaveBeenCalled();
+    expect(clickTotalRepo.increment).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "/cv+",
+    "/cv%2B",
+  ])("answers 404 for %s when no preview address is set", async (path) => {
+    const res = await call(mount(), path);
+    expect(res.status).toBe(404);
+    expect(cacheRepo.getCachedUrl).not.toHaveBeenCalled();
+    expect(scanRepo.insertScan).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "/api+",
+    "/health+",
+    "/+",
+    "/cv++",
+    "/c.v+",
+  ])("answers 404 for %s even with a preview address", async (path) => {
+    const res = await call(mount(undefined, previewUrl), path);
+    expect(res.status).toBe(404);
+    expect(cacheRepo.getCachedUrl).not.toHaveBeenCalled();
   });
 });

@@ -81,6 +81,15 @@ describe("public API characterization", () => {
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
+  it.each([
+    ["/", "https://qurl.nazarf.dev"],
+    ["/cv+", "https://qurl.nazarf.dev/p/cv"],
+  ])("GET %s redirects to the site", async (path, location) => {
+    const res = await call(path);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe(location);
+  });
+
   it("OPTIONS /api/links allows the qurl origin", async () => {
     const res = await call("/api/links", {
       method: "OPTIONS",
@@ -114,6 +123,36 @@ describe("public API characterization", () => {
     expect(
       db.click_totals.find((t) => t.short_code === "abc1234")?.total_clicks,
     ).toBe(1);
+  });
+
+  it.each<[string, RequestInit]>([
+    ["a bot", { headers: { "user-agent": "TelegramBot (like TwitterBot)" } }],
+    [
+      "a HEAD request",
+      { method: "HEAD", headers: { "user-agent": IPHONE_UA } },
+    ],
+    [
+      "a prefetch",
+      { headers: { "user-agent": IPHONE_UA, "sec-purpose": "prefetch" } },
+    ],
+    [
+      "a prerender prefetch in any case",
+      { headers: { "sec-purpose": "Prefetch;prerender" } },
+    ],
+  ])("redirects %s without counting it", async (_, init) => {
+    db.profiles.push({ id: "owner", plan: "free", links_limit: 10 });
+    seed(url("bot1234", { user_id: "owner" }));
+
+    const res = await call("/bot1234", init);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("https://example.com/a");
+    expect(db.url_scans).toHaveLength(0);
+    expect(db.click_totals[0].total_clicks).toBe(0);
+    expect(await env.URL_CACHE.get("clicks_check:user:owner")).toBeNull();
+
+    await call("/bot1234", { headers: { "user-agent": IPHONE_UA } });
+    expect(db.url_scans).toHaveLength(1);
+    expect(db.click_totals[0].total_clicks).toBe(1);
   });
 
   it("unknown code returns 404", async () => {
@@ -183,9 +222,7 @@ describe("public API characterization", () => {
       "short_url",
     ]);
     expect(body.short_code).toMatch(/^[0-9A-Za-z]{7}$/);
-    expect(body.short_url).toBe(
-      `https://api.qurl.nazarf.dev/${body.short_code}`,
-    );
+    expect(body.short_url).toBe(`https://q.nazarf.dev/${body.short_code}`);
     expect(
       Math.abs(Date.parse(body.expires_at) - (Date.now() + 7 * 86400000)),
     ).toBeLessThan(60000);

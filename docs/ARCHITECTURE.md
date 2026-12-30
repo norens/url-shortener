@@ -94,7 +94,7 @@ apps/web/src/
 
 ## Data Flow: Redirect
 
-When a user visits a short link (`qurl.cc/:code`):
+When a user visits a short link (`q.nazarf.dev/:code`):
 
 1. API receives `GET /:code`
 2. **KV cache check** -- look up `redirect:{code}` in Cloudflare KV
@@ -103,6 +103,7 @@ When a user visits a short link (`qurl.cc/:code`):
 5. **Click tracking** (fire-and-forget via `waitUntil`):
    - Insert row into `url_scans` with country, city, device, referer
    - Call `increment_clicks` RPC to atomically bump the counter
+   - Bots, link previews, prefetches and `HEAD` requests are redirected but not counted
 6. Return **302 redirect** to the long URL
 
 ## Caching Strategy
