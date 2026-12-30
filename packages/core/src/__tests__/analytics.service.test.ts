@@ -189,6 +189,10 @@ describe("getAnalytics over get_link_analytics", () => {
         { value: "PL", clicks: 600 },
       ],
       top_cities: [{ value: "Kyiv", clicks: 900 }],
+      top_referers: [
+        { value: "", clicks: 2 },
+        { value: "t.me", clicks: 1 },
+      ],
       devices: [
         { value: "mobile", clicks: 1000 },
         { value: "desktop", clicks: 400 },
@@ -226,6 +230,10 @@ describe("getAnalytics over get_link_analytics", () => {
         { country: "PL", clicks: 600 },
       ],
       top_cities: [{ city: "Kyiv", clicks: 900 }],
+      top_referers: [
+        { referer: null, clicks: 2 },
+        { referer: "t.me", clicks: 1 },
+      ],
       devices: { mobile: 1000, desktop: 400, tablet: 0, unknown: 100 },
       recent_scans: [scan],
     });
@@ -272,6 +280,7 @@ describe("getAnalytics over get_link_analytics", () => {
     ]);
     expect(res.clicks_today).toBe(7);
     expect(res.period_clicks).toBe(12);
+    expect(res.top_referers).toEqual([]);
   });
 
   it("throws InternalError when get_link_analytics returns an error", async () => {

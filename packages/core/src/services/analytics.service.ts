@@ -209,6 +209,13 @@ export async function getAnalytics(
     clicks,
   }));
 
+  const topReferers = (analytics.top_referers ?? []).map(
+    ({ value, clicks }) => ({
+      referer: value || null,
+      clicks,
+    }),
+  );
+
   // Device breakdown
   const devices = { mobile: 0, desktop: 0, tablet: 0, unknown: 0 };
   for (const { value, clicks } of analytics.devices) {
@@ -230,6 +237,7 @@ export async function getAnalytics(
     daily_clicks: dailyClicks,
     top_countries: topCountries,
     top_cities: topCities,
+    top_referers: topReferers,
     devices,
     recent_scans: recentScans,
     period,

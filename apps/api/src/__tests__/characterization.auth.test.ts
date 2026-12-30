@@ -353,6 +353,7 @@ describe("authenticated API characterization", () => {
       "short_code",
       "top_cities",
       "top_countries",
+      "top_referers",
       "total_clicks",
     ]);
     expect(Object.keys(body.devices).sort()).toEqual([
@@ -360,6 +361,23 @@ describe("authenticated API characterization", () => {
       "mobile",
       "tablet",
       "unknown",
+    ]);
+  });
+
+  it("analytics groups click sources by host, null meaning direct", async () => {
+    seed(url("src1234", "u1"));
+    const scanned_at = new Date().toISOString();
+    for (const referer of [
+      "https://www.t.me/some/post",
+      "https://user@T.me:8443/x?y=1",
+      null,
+    ]) {
+      db.url_scans.push({ short_code: "src1234", scanned_at, referer });
+    }
+    const res = await authed("/api/analytics/src1234", "valid-token");
+    expect((await res.json<{ top_referers: unknown }>()).top_referers).toEqual([
+      { referer: "t.me", clicks: 2 },
+      { referer: null, clicks: 1 },
     ]);
   });
 

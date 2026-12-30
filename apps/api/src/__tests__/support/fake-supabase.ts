@@ -219,6 +219,12 @@ function tally(values: string[]) {
     );
 }
 
+function refererHost(referer: unknown) {
+  if (typeof referer !== "string" || !referer.includes("://")) return "";
+  if (!URL.canParse(referer)) return "";
+  return new URL(referer).hostname.toLowerCase().replace(/^www\./, "");
+}
+
 function linkAnalytics(
   db: FakeDb,
   code: string,
@@ -238,6 +244,7 @@ function linkAnalytics(
       .sort((a, b) => (a.key < b.key ? -1 : 1)),
     top_countries: tally(present("country")).slice(0, 10),
     top_cities: tally(present("city")).slice(0, 10),
+    top_referers: tally(scans.map((s) => refererHost(s.referer))).slice(0, 10),
     devices: tally(scans.map((s) => String(s.device_type ?? "unknown"))),
     recent_scans: [...scans]
       .sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0))

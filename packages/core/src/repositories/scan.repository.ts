@@ -41,6 +41,7 @@ export type LinkAnalytics = {
   buckets: { key: string; clicks: number }[];
   top_countries: Tally[];
   top_cities: Tally[];
+  top_referers?: Tally[];
   devices: Tally[];
   recent_scans: UrlScan[];
 };

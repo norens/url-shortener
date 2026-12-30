@@ -63,6 +63,7 @@ export interface AnalyticsResponse {
   daily_clicks: { date: string; clicks: number }[];
   top_countries: { country: string; clicks: number }[];
   top_cities: { city: string; clicks: number }[];
+  top_referers: { referer: string | null; clicks: number }[];
   devices: {
     mobile: number;
     desktop: number;
