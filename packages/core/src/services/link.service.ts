@@ -8,6 +8,7 @@ import {
 } from "../errors/index.js";
 import type { CoreHooks } from "../hooks.js";
 import { generateShortCode } from "../lib/codegen.js";
+import { throwIfReadFailed } from "../lib/database.js";
 import * as cacheRepository from "../repositories/cache.repository.js";
 import * as urlRepository from "../repositories/url.repository.js";
 import {
@@ -42,7 +43,11 @@ async function verifyOwnership(
   userId: string,
   code: string,
 ): Promise<void> {
-  const { data } = await urlRepository.findWithOwnership(deps.supabase, code);
+  const { data, error } = await urlRepository.findWithOwnership(
+    deps.supabase,
+    code,
+  );
+  throwIfReadFailed(error);
   if (!data) throw new NotFoundError("Link not found");
   if (data.user_id !== userId) throw new ForbiddenError();
 }
@@ -145,7 +150,8 @@ export async function resolveLink(deps: Deps, code: string) {
       code,
     );
 
-    if (error || !data) {
+    throwIfReadFailed(error);
+    if (!data) {
       throw new NotFoundError("Not found");
     }
 
@@ -244,7 +250,11 @@ export async function deleteLink(deps: Deps, userId: string, code: string) {
 }
 
 export async function getLink(deps: CoreDeps, userId: string, code: string) {
-  const { data } = await urlRepository.findWithClicks(deps.supabase, code);
+  const { data, error } = await urlRepository.findWithClicks(
+    deps.supabase,
+    code,
+  );
+  throwIfReadFailed(error);
   if (!data) throw new NotFoundError("Link not found");
   if (data.user_id !== userId) throw new ForbiddenError();
   return toLink(deps, data);
