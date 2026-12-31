@@ -5,6 +5,7 @@ import {
   NotFoundError,
 } from "../errors/index.js";
 import type { CoreHooks } from "../hooks.js";
+import { throwIfReadFailed } from "../lib/database.js";
 import * as clickTotalRepository from "../repositories/click-total.repository.js";
 import * as scanRepository from "../repositories/scan.repository.js";
 import * as urlRepository from "../repositories/url.repository.js";
@@ -134,11 +135,12 @@ export async function getAnalytics(
       ? (requestedPeriod as AnalyticsPeriod)
       : "7d";
 
-  const [{ data: url }, retentionDays] = await Promise.all([
+  const [{ data: url, error: readError }, retentionDays] = await Promise.all([
     urlRepository.findWithOwnership(deps.supabase, code),
     hooks.analyticsRetentionDays?.({ deps, userId }) ?? -1,
   ]);
 
+  throwIfReadFailed(readError);
   if (!url) {
     throw new NotFoundError("Link not found");
   }

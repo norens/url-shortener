@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../repositories/url.repository.js", () => ({
   codeExists: vi.fn(async () => false),
+  findForRedirect: vi.fn(),
+  findWithClicks: vi.fn(),
   insert: vi.fn(async () => ({
     data: { title: null, created_at: "2026-01-01T00:00:00.000Z" },
     error: null,
@@ -331,6 +333,23 @@ describe("createCore", () => {
     });
   });
 
+  it.each([
+    [
+      "https://e.example/a?c=літо%202027",
+      "https://e.example/a?c=%D0%BB%D1%96%D1%82%D0%BE%202027",
+    ],
+    ["https:/e.example/a", "https://e.example/a"],
+  ])("sends a browser to a well-formed address for %s", async (long_url, expected) => {
+    vi.mocked(cacheRepo.getCachedUrl).mockResolvedValueOnce({
+      long_url,
+      expires_at: null,
+      is_active: true,
+      user_id: "owner",
+    });
+    const res = await call(mount(), "/cv");
+    expect(res.headers.get("Location")).toBe(expected);
+  });
+
   describe("forwardQuery", () => {
     const visit = async (saved: string, path: string, forward?: boolean) => {
       vi.mocked(cacheRepo.getCachedUrl).mockResolvedValueOnce({
@@ -356,7 +375,7 @@ describe("createCore", () => {
         "/cv?next=a%26b%3Dc%23d",
         "https://e.example/a?next=a%26b%3Dc%23d",
       ],
-      ["https://e.example", "/cv", "https://e.example"],
+      ["https://e.example/a", "/cv", "https://e.example/a"],
     ])("sends %s opened as %s to %s", async (saved, path, expected) => {
       expect(await visit(saved, path, true)).toBe(expected);
     });
@@ -365,6 +384,36 @@ describe("createCore", () => {
       expect(await visit("https://e.example/a", "/cv?gclid=1")).toBe(
         "https://e.example/a",
       );
+    });
+  });
+
+  describe("when the database fails", () => {
+    const failed = { data: null, error: { code: "", message: "fetch failed" } };
+
+    beforeEach(() => {
+      vi.mocked(cacheRepo.getCachedUrl).mockResolvedValue(null);
+      for (const read of [
+        urlRepo.findForRedirect,
+        urlRepo.findWithOwnership,
+        urlRepo.findWithClicks,
+      ]) {
+        vi.mocked(read as () => unknown).mockResolvedValue(failed);
+      }
+    });
+
+    it.each([
+      ["GET", "/abc1234", undefined],
+      ["GET", "/api/resolve/abc1234", undefined],
+      ["GET", "/api/links/abc1234", undefined],
+      ["GET", "/api/analytics/abc1234", undefined],
+      ["PATCH", "/api/links/abc1234", { is_active: true }],
+      ["DELETE", "/api/links/abc1234", undefined],
+    ])("%s %s does not claim the link is missing", async (method, path, body) => {
+      const res = await send(mount(), method, path, body);
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({
+        error: "Could not load the link. Try again.",
+      });
     });
   });
 });
