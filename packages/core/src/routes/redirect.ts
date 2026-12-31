@@ -6,10 +6,23 @@ import { trackClickIfAllowed } from "../services/click.service.js";
 import { resolveLink } from "../services/link.service.js";
 import { ALIAS_REGEX, RESERVED_CODES } from "../types/index.js";
 
+function withQuery(target: string, requestUrl: string) {
+  const url = new URL(target);
+  const extra = new URLSearchParams(
+    [...new URL(requestUrl).searchParams].filter(
+      ([name]) => !url.searchParams.has(name),
+    ),
+  ).toString();
+  if (!extra) return target;
+  url.search = [url.search.slice(1), extra].filter(Boolean).join("&");
+  return url.href;
+}
+
 export function redirectRoutes(
   depsFor: (env: unknown) => CoreDeps,
   hooks: CoreHooks,
   previewUrl?: (env: unknown, code: string) => string,
+  forwardQuery = false,
 ) {
   const redirect = new Hono();
 
@@ -58,7 +71,10 @@ export function redirectRoutes(
       );
     }
 
-    return c.redirect(cached.long_url, 302);
+    return c.redirect(
+      forwardQuery ? withQuery(cached.long_url, c.req.url) : cached.long_url,
+      302,
+    );
   });
 
   return redirect;

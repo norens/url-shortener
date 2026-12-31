@@ -81,6 +81,7 @@ export async function createLink(
 ) {
   const { userId, long_url, alias, title, expires_at } = input;
 
+  await hooks.validateDestination?.({ url: long_url });
   await hooks.beforeCreate?.({ deps, userId, input });
 
   // Generate or validate short code
@@ -181,8 +182,13 @@ export async function updateLink(
   userId: string,
   code: string,
   updates: UpdateLinkRequest,
+  hooks: CoreHooks = {},
 ) {
   await verifyOwnership(deps, userId, code);
+
+  if (updates.long_url !== undefined) {
+    await hooks.validateDestination?.({ url: updates.long_url });
+  }
 
   const { alias, ...fields } = updates;
   const newCode = alias === code ? undefined : alias;

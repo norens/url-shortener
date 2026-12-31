@@ -53,14 +53,17 @@ The links and analytics routes expect your auth middleware to set `userId` on th
 
 `previewUrl` is optional. When set, a short link followed by `+` (`/abc+`) redirects to the address it returns, so your app can show where the link goes. Core does not look up the code or count a click, so that page has to handle unknown codes. Without `previewUrl`, such addresses answer 404.
 
+With `forwardQuery: true`, query parameters on the short link are added to the target address, so ad click IDs such as `gclid` survive the redirect. A parameter the saved address already has is not changed. It is off by default.
+
 `routes.links` also serves the public `GET /api/resolve/:code`, so keep it outside your auth middleware or skip auth for that path.
 
 ## Hooks
 
-All hooks are optional and receive `deps` (`supabase`, `kv`, `shortUrlBase`).
+All hooks are optional. All except `validateDestination` receive `deps` (`supabase`, `kv`, `shortUrlBase`).
 
 | Hook | Default | Purpose |
 | --- | --- | --- |
+| `validateDestination({ url })` | allows any http or https address | Throw (for example `new AppError(400, "...")`) to refuse an address, both when a link is created and when its address changes. |
 | `beforeCreate({ deps, userId, input })` | does nothing | Throw (for example `LimitReachedError`, `RateLimitError`) to reject link creation. |
 | `shouldTrackClick({ deps, userId })` | tracks every click | Return `false` to skip recording a click. |
 | `analyticsRetentionDays({ deps, userId })` | `-1` (unlimited) | Number of days of analytics a user can see. |
