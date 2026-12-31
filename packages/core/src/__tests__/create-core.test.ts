@@ -7,6 +7,7 @@ vi.mock("../repositories/url.repository.js", () => ({
     data: { title: null, created_at: "2026-01-01T00:00:00.000Z" },
     error: null,
   })),
+  update: vi.fn(async () => ({ data: { short_code: "abc1234" }, error: null })),
   findWithOwnership: vi.fn(async () => ({
     data: {
       user_id: "u1",
@@ -48,6 +49,7 @@ vi.mock("../repositories/click-total.repository.js", () => ({
 }));
 
 import {
+  AppError,
   type CoreHooks,
   type CoreVariables,
   createCore,
@@ -67,12 +69,14 @@ const deps = { supabase: {}, kv: {} } as unknown as Deps;
 function mount(
   hooks?: CoreHooks,
   previewUrl?: (env: TestEnv, code: string) => string,
+  forwardQuery?: boolean,
 ) {
   const core = createCore<TestEnv>({
     shortUrlBase: (e) => e.SHORT_URL_BASE,
     deps: () => deps,
     hooks,
     previewUrl,
+    forwardQuery,
   });
   const app = new Hono<{ Bindings: TestEnv; Variables: CoreVariables }>();
   app.onError(core.errorHandler);
@@ -102,12 +106,20 @@ async function call(
   return res;
 }
 
-const create = (app: ReturnType<typeof mount>) =>
-  call(app, "/api/shorten", {
-    method: "POST",
+const send = (
+  app: ReturnType<typeof mount>,
+  method: string,
+  path: string,
+  body: unknown,
+) =>
+  call(app, path, {
+    method,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ long_url: "https://example.com" }),
+    body: JSON.stringify(body),
   });
+
+const create = (app: ReturnType<typeof mount>) =>
+  send(app, "POST", "/api/shorten", { long_url: "https://example.com" });
 
 let errorSpy: ReturnType<typeof vi.spyOn> | undefined;
 
@@ -269,5 +281,90 @@ describe("createCore", () => {
     const res = await call(mount(undefined, previewUrl), path);
     expect(res.status).toBe(404);
     expect(cacheRepo.getCachedUrl).not.toHaveBeenCalled();
+  });
+
+  describe("validateDestination", () => {
+    const validateDestination = vi.fn(async ({ url }: { url: string }) => {
+      if (new URL(url).host !== "example.com") {
+        throw new AppError(400, "Only example.com links are allowed");
+      }
+    });
+
+    it("refuses to create a link to a rejected address", async () => {
+      const beforeCreate = vi.fn(async () => {});
+      const res = await send(
+        mount({ validateDestination, beforeCreate }),
+        "POST",
+        "/api/shorten",
+        { long_url: "https://example.com.evil.example" },
+      );
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: "Only example.com links are allowed",
+      });
+      expect(beforeCreate).not.toHaveBeenCalled();
+      expect(urlRepo.insert).not.toHaveBeenCalled();
+    });
+
+    it("refuses to move a link to a rejected address", async () => {
+      const res = await send(
+        mount({ validateDestination }),
+        "PATCH",
+        "/api/links/abc1234",
+        { long_url: "https://evil.example" },
+      );
+      expect(res.status).toBe(400);
+      expect(urlRepo.update).not.toHaveBeenCalled();
+    });
+
+    it("lets allowed addresses through, and is not asked when the address stays", async () => {
+      const app = mount({ validateDestination });
+      expect((await create(app)).status).toBe(201);
+      const patch = (body: unknown) =>
+        send(app, "PATCH", "/api/links/abc1234", body);
+      expect((await patch({ long_url: "https://example.com/b" })).status).toBe(
+        200,
+      );
+      expect(validateDestination).toHaveBeenCalledTimes(2);
+      expect((await patch({ is_active: false })).status).toBe(200);
+      expect(validateDestination).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("forwardQuery", () => {
+    const visit = async (saved: string, path: string, forward?: boolean) => {
+      vi.mocked(cacheRepo.getCachedUrl).mockResolvedValueOnce({
+        long_url: saved,
+        expires_at: null,
+        is_active: true,
+        user_id: "owner",
+      });
+      const res = await call(mount(undefined, undefined, forward), path);
+      return res.headers.get("Location");
+    };
+
+    it.each([
+      ["https://e.example/a", "/cv?gclid=1", "https://e.example/a?gclid=1"],
+      ["https://e.example/a?", "/cv?gclid=1", "https://e.example/a?gclid=1"],
+      [
+        "https://e.example/a?q=x%20y&utm_source=saved#top",
+        "/cv?utm_source=ad&fbclid=2&t=1&t=2",
+        "https://e.example/a?q=x%20y&utm_source=saved&fbclid=2&t=1&t=2#top",
+      ],
+      [
+        "https://e.example/a",
+        "/cv?next=a%26b%3Dc%23d",
+        "https://e.example/a?next=a%26b%3Dc%23d",
+      ],
+      ["https://e.example", "/cv", "https://e.example"],
+    ])("sends %s opened as %s to %s", async (saved, path, expected) => {
+      expect(await visit(saved, path, true)).toBe(expected);
+    });
+
+    it("is off by default", async () => {
+      expect(await visit("https://e.example/a", "/cv?gclid=1")).toBe(
+        "https://e.example/a",
+      );
+    });
   });
 });

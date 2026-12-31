@@ -15,6 +15,7 @@ export type CoreConfig<E> = {
   deps: (env: E) => Deps;
   hooks?: CoreHooks;
   previewUrl?: (env: E, code: string) => string;
+  forwardQuery?: boolean;
 };
 
 export type CoreVariables = { userId: string };
@@ -36,7 +37,12 @@ export function createCore<E>(config: CoreConfig<E>) {
     routes: {
       links: linksRoutes(depsForBindings, hooks),
       analytics: analyticsRoutes(depsForBindings, hooks),
-      redirect: redirectRoutes(depsForBindings, hooks, previewUrlForBindings),
+      redirect: redirectRoutes(
+        depsForBindings,
+        hooks,
+        previewUrlForBindings,
+        config.forwardQuery,
+      ),
     },
     depsFor,
     services: {

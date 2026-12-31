@@ -78,7 +78,13 @@ export function linksRoutes(
       const code = c.req.param("code");
       const updates = c.req.valid("json");
 
-      const result = await updateLink(depsFor(c.env), userId, code, updates);
+      const result = await updateLink(
+        depsFor(c.env),
+        userId,
+        code,
+        updates,
+        hooks,
+      );
       c.executionCtx.waitUntil(result.cachePromise);
 
       return c.json(result.data);

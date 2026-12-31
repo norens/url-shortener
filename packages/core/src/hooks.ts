@@ -2,6 +2,7 @@ import type { CoreDeps } from "./deps.js";
 import type { CreateLinkInput } from "./services/link.service.js";
 
 export type CoreHooks = {
+  validateDestination?(ctx: { url: string }): void | Promise<void>;
   beforeCreate?(ctx: {
     deps: CoreDeps;
     userId: string | null;
